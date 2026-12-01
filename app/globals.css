@@ -5503,34 +5503,57 @@ button.heat-cell:not(:disabled):hover {
     height: 42px;
   }
 
-  /* Forms you type into take the whole screen on a phone: header at the top under
-     the notch, the fields scroll, and the buttons stay pinned at the bottom. */
-  .sheet.full {
-    top: calc(var(--safe-t) + 8px);
+  /* The block editor docks over the lower part of the screen: the calendar
+     stays visible above it and keeps scrolling. Its fields scroll inside it and
+     the buttons stay pinned at its bottom edge. */
+  .sheet.dock {
+    top: auto;
     bottom: 0;
-    max-height: none;
-    height: auto;
+    height: 60dvh;
+    max-height: 60dvh;
     padding-bottom: 0;
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
+    border-top: 1px solid var(--line-2);
   }
-  .sheet.full .sheet-body {
+  .sheet.dock .sheet-head {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .sheet.dock .sheet-handle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 2px;
+    background: var(--line-2);
+  }
+  .sheet.dock .sheet-body {
     flex: 1;
     min-height: 0;
     padding-bottom: 0;
     overscroll-behavior: contain;
   }
-  .sheet.full .bs {
+  .sheet.dock .bs {
     min-height: 100%;
   }
-  .sheet.full .bs-foot {
+  .sheet.dock .bs-foot {
     position: sticky;
     bottom: 0;
     z-index: 2;
     margin: auto -18px 0;
-    padding: 12px 18px calc(12px + var(--safe-b));
+    padding: 10px 18px calc(10px + var(--safe-b));
     background: var(--panel);
     border-top: 1px solid var(--line);
   }
-  .sheet.full .bs-foot .btn {
+  .sheet.dock .bs-foot .btn {
     height: 42px;
+  }
+  /* The day's date already sits in the top bar; drop the repeat above the grid. */
+  .tg[data-cols='1'] .tg-head {
+    display: none;
+  }
+  /* Room under the page so every hour can be scrolled up above the sheet. */
+  body.sheet-docked .content {
+    padding-bottom: calc(60dvh + 24px);
   }
 }

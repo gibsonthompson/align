@@ -149,6 +149,7 @@ export default function TimeGrid(props: TimeGridProps) {
         if (ev.type === 'pointercancel' || Date.now() - t0 > 600 || Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) return;
         const s = Math.min(snapDown(p.min), VIEW_END - SNAP);
         props.onCreate({ date: p.date, start: s, end: Math.min(s + 60, VIEW_END) });
+        keepAboveSheet(ev.clientY);
       };
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
@@ -196,10 +197,14 @@ export default function TimeGrid(props: TimeGridProps) {
     if (e.pointerType === 'touch') {
       const x0 = e.clientX;
       const y0 = e.clientY;
+      const el = e.currentTarget as HTMLElement;
       const up = (ev: PointerEvent) => {
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
-        if (ev.type !== 'pointercancel' && Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 10) props.onOpen(b);
+        if (ev.type !== 'pointercancel' && Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 10) {
+          props.onOpen(b);
+          keepAboveSheet(el.getBoundingClientRect().top);
+        }
       };
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
@@ -301,7 +306,7 @@ export default function TimeGrid(props: TimeGridProps) {
   const planned = (d: string) => (byDay.get(d) ?? []).filter((b) => b.status !== 'skipped').reduce((m, b) => m + (b.e - b.s), 0);
 
   return (
-    <div className="tg" style={{ ['--cols' as string]: days.length }}>
+    <div className="tg" data-cols={days.length} style={{ ['--cols' as string]: days.length }}>
       {card && !preview && <BlockHover block={card.b} anchor={card.rect} lookup={lookup} />}
       <div className="tg-head">
         <div className="tg-gutter" />
@@ -540,4 +545,14 @@ export function useNowMinute(initial: number): number {
     return () => window.clearInterval(t);
   }, []);
   return now;
+}
+
+// On a phone the editor docks over the lower 60% of the screen. Whatever was
+// tapped scrolls up into the visible part above it.
+function keepAboveSheet(y: number) {
+  if (!window.matchMedia('(max-width: 720px)').matches) return;
+  window.setTimeout(() => {
+    const limit = window.innerHeight * 0.32;
+    if (y > limit) window.scrollBy({ top: y - window.innerHeight * 0.18, behavior: 'smooth' });
+  }, 80);
 }

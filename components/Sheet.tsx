@@ -10,16 +10,18 @@ export default function Sheet({
   title,
   onClose,
   children,
-  full = false,
+  dock = false,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
-  // On a phone, take the whole screen (forms you type into); otherwise a bottom sheet.
-  full?: boolean;
+  // On a phone, sit over the lower part of the screen and leave what is behind it
+  // visible and scrollable (the calendar around the block being edited).
+  dock?: boolean;
 }) {
   const [mounted, setMounted] = useState(open);
+  const [docked, setDocked] = useState(false);
   const [closing, setClosing] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
@@ -27,6 +29,7 @@ export default function Sheet({
   useEffect(() => {
     if (open) {
       lastFocus.current = document.activeElement as HTMLElement | null;
+      setDocked(dock && window.matchMedia('(max-width: 720px)').matches);
       setMounted(true);
       setClosing(false);
     } else if (mounted) {
@@ -55,29 +58,34 @@ export default function Sheet({
     };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // Docked: the page behind keeps scrolling, with room at the bottom so
+    // everything can be scrolled clear of the sheet.
+    if (docked) document.body.classList.add('sheet-docked');
+    else document.body.style.overflow = 'hidden';
     const t = window.setTimeout(() => {
-      // Focus the first field if there is one, otherwise the panel.
-      const first = panelRef.current?.querySelector<HTMLElement>('[data-autofocus]');
-      (first ?? panelRef.current)?.focus();
+      // Focus the first field if there is one, otherwise the panel. Docked
+      // sheets wait for a tap so the keyboard does not cover the calendar.
+      const first = docked ? null : panelRef.current?.querySelector<HTMLElement>('[data-autofocus]');
+      (first ?? panelRef.current)?.focus({ preventScroll: true });
     }, 60);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
+      document.body.classList.remove('sheet-docked');
       window.clearTimeout(t);
     };
-  }, [mounted]);
+  }, [mounted, docked]);
 
   if (!mounted || typeof document === 'undefined') return null;
 
   return createPortal(
     <>
-      <div className={`sheet-backdrop${closing ? ' closing' : ''}`} onClick={requestClose} aria-hidden />
+      {!docked && <div className={`sheet-backdrop${closing ? ' closing' : ''}`} onClick={requestClose} aria-hidden />}
       <div
         ref={panelRef}
-        className={`sheet${full ? ' full' : ''}${closing ? ' closing' : ''}`}
+        className={`sheet${docked ? ' dock' : ''}${closing ? ' closing' : ''}`}
         role="dialog"
-        aria-modal="true"
+        aria-modal={docked ? 'false' : 'true'}
         aria-label={title}
         tabIndex={-1}
         style={{ outline: 'none' }}

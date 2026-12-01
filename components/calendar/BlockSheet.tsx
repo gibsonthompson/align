@@ -79,6 +79,11 @@ export default function BlockSheet({
     if (!d) return [];
     const out = [];
     for (let m = d.start + SNAP; m <= DAY_MIN; m += SNAP) out.push({ value: String(m), label: `${m === DAY_MIN ? 'Midnight' : clock(m)} (${duration(m - d.start)})` });
+    // A block ending off the 15 minute marks (7:50) still shows its real end.
+    if (d.end > d.start && !out.some((o) => o.value === String(d.end))) {
+      out.push({ value: String(d.end), label: `${d.end >= DAY_MIN ? 'Midnight' : clock(d.end)} (${duration(d.end - d.start)})` });
+      out.sort((a, b) => Number(a.value) - Number(b.value));
+    }
     return out;
   }, [d]);
 
@@ -116,7 +121,7 @@ export default function BlockSheet({
   }
 
   return (
-    <Sheet open={Boolean(draft)} title={d.id ? 'Edit Block' : 'New Block'} onClose={onClose} full>
+    <Sheet open={Boolean(draft)} title={d.id ? 'Edit Block' : 'New Block'} onClose={onClose} dock>
       <form
         className="bs"
         onSubmit={(e) => {
