@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, Clock3, Flag } from 'lucide-react';
 import { clock, duration } from '@/lib/tz';
+import { titleCase } from '@/lib/format';
 import BlockHover from '@/components/calendar/BlockHover';
 import type { CalendarNode } from '@/lib/calendar';
 import type { SectorLookup } from '@/components/ObjectRow';
@@ -74,8 +75,11 @@ export default function TimeGrid(props: TimeGridProps) {
     const el = scrollRef.current;
     if (!el) return;
     const fit = () => {
-      // Leave room for the page's bottom padding so nothing below the grid scrolls.
-      const avail = Math.floor(window.innerHeight - el.getBoundingClientRect().top - 14);
+      // Leave room for the page's bottom padding, and on a phone the tab bar, so
+      // the whole day shows with nothing hidden behind it.
+      const bar = document.querySelector<HTMLElement>('.tabbar');
+      const barH = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect().height : 0;
+      const avail = Math.floor(window.innerHeight - el.getBoundingClientRect().top - 14 - barH);
       const per = Math.floor((avail - 2) / VIEW_HOURS);
       const next = Math.max(minHourPx, per);
       setHourPx(next);
@@ -133,6 +137,23 @@ export default function TimeGrid(props: TimeGridProps) {
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest('.blk')) return;
+    // Touch: a quick tap adds an hour there; anything else is a scroll, left alone.
+    if (e.pointerType === 'touch') {
+      const x0 = e.clientX;
+      const y0 = e.clientY;
+      const t0 = Date.now();
+      const p = locate(x0, y0);
+      const up = (ev: PointerEvent) => {
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        if (ev.type === 'pointercancel' || Date.now() - t0 > 600 || Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) return;
+        const s = Math.min(snapDown(p.min), VIEW_END - SNAP);
+        props.onCreate({ date: p.date, start: s, end: Math.min(s + 60, VIEW_END) });
+      };
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      return;
+    }
     e.preventDefault();
     const p = locate(e.clientX, e.clientY);
     const anchor = Math.min(snapDown(p.min), VIEW_END - SNAP);
@@ -171,6 +192,19 @@ export default function TimeGrid(props: TimeGridProps) {
   function startMove(e: React.PointerEvent, b: CalBlock, mode: 'move' | 'resize') {
     if (e.button !== 0) return;
     e.stopPropagation();
+    // Touch: blocks open on a tap and the page scrolls on a swipe; times change in the editor.
+    if (e.pointerType === 'touch') {
+      const x0 = e.clientX;
+      const y0 = e.clientY;
+      const up = (ev: PointerEvent) => {
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        if (ev.type !== 'pointercancel' && Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 10) props.onOpen(b);
+      };
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      return;
+    }
     if (b.clipped || busyIds.has(b.id)) {
       if (mode === 'move') {
         const up = () => {
@@ -321,7 +355,7 @@ export default function TimeGrid(props: TimeGridProps) {
                   onDragEnd={() => props.onDragPage(null)}
                 >
                   {kind === 'event' ? <Flag size={10} /> : n.scheduled ? <Clock3 size={10} /> : <i className="swatch" aria-hidden />}
-                  <span>{n.title}</span>
+                  <span>{titleCase(n.title)}</span>
                 </Link>
               ))}
               {outside.map((b) => (

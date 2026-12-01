@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Loader2, Plus, Repeat } from 'lucide-react';
 import { createBlock, deleteBlock, placeHabits, updateBlock, updateNode } from '@/app/actions';
-import { addDaysISO } from '@/lib/format';
+import { addDaysISO, todayISO } from '@/lib/format';
 import { clock, duration, nowZoned, zonedToUtc } from '@/lib/tz';
 import { sectorLookup } from '@/lib/sectors';
 import type { CalendarData, CalendarNode, CalendarView } from '@/lib/calendar';
@@ -13,6 +13,7 @@ import type { Block, NodeType } from '@/lib/types';
 import TimeGrid, { useNowMinute } from '@/components/calendar/TimeGrid';
 import MenuButton from '@/components/MenuButton';
 import MonthGrid from '@/components/calendar/MonthGrid';
+import WeekAgenda from '@/components/calendar/WeekAgenda';
 import CalendarSide from '@/components/calendar/CalendarSide';
 import BlockSheet from '@/components/calendar/BlockSheet';
 import {
@@ -51,6 +52,7 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
   const [placing, setPlacing] = useState(false);
   const toastTimer = useRef<number | null>(null);
   const nowMin = useNowMinute(nowZoned().minutes);
+  const phone = useIsPhone();
 
   useEffect(() => setBlocks(data.blocks), [data.blocks]);
 
@@ -60,8 +62,10 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
   const dueByDay = useMemo(() => groupBy(data.due, (n) => n.due_date), [data.due]);
   const eventsByDay = useMemo(() => groupBy(data.events, (n) => n.event_date), [data.events]);
 
+  // Today stays out of the address, so the calendar keeps following the real
+  // day (past midnight too) instead of pinning whatever day was open.
   const go = useCallback((v: CalendarView, d: string, replace = false) => {
-    const url = `/calendar?view=${v}&date=${d}`;
+    const url = d === todayISO() ? `/calendar?view=${v}` : `/calendar?view=${v}&date=${d}`;
     if (replace) router.replace(url, { scroll: false });
     else router.push(url, { scroll: false });
   }, [router]);
@@ -117,7 +121,7 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
     if (scheduleNode && !opened.current) {
       opened.current = true;
       scheduleDraft(scheduleNode, anchor);
-      router.replace(`/calendar?view=${view}&date=${anchor}`, { scroll: false });
+      go(view, anchor, true);
     }
   }, [scheduleNode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -371,11 +375,29 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
               onOpen={openBlock}
               onOpenDay={(d) => go('day', d)}
               onCreateOn={(d) => {
+                // On a phone a tap on a day opens that day; the grid there is where blocks get made.
+                if (phone) return go('day', d);
                 const start = freeSlot(d, 30, d === today ? nowMin + 5 : 9 * 60);
                 setDraft({ nodeId: null, title: '', notes: '', date: d, start, end: start + 30, status: 'planned', sectorId: null });
               }}
               onDatePage={datePage}
               onDragPage={setDragPage}
+            />
+          ) : view === 'week' && phone ? (
+            <WeekAgenda
+              days={days}
+              today={today}
+              blocks={placed}
+              dueByDay={dueByDay}
+              eventsByDay={eventsByDay}
+              lookup={lookup}
+              onOpen={openBlock}
+              onCreate={(d) => {
+                const start = freeSlot(d, 60, d === today ? nowMin + 5 : 9 * 60);
+                setDraft({ nodeId: null, title: '', notes: '', date: d, start, end: Math.min(start + 60, DAY_MIN), status: 'planned', sectorId: null });
+              }}
+              onOpenDay={(d) => go('day', d)}
+              onToggleDone={toggleDone}
             />
           ) : (
             <TimeGrid
@@ -415,7 +437,13 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
           onDragPage={setDragPage}
           periods={periods}
           hint={
-            view === 'month'
+            phone
+              ? view === 'month'
+                ? 'Tap a day to open it.'
+                : view === 'week'
+                  ? 'Tap a block to change it, or + to add one to a day.'
+                  : 'Tap an empty time to add a block there. Tap a block to change it.'
+              : view === 'month'
               ? 'Click a day to add a block, or its number to open it. Drag a page from To Schedule onto a day to set its due date.'
               : 'Drag on the grid to block out time. Drag a block to move it, its bottom edge to resize it. Drag a page from To Schedule onto a time.'
           }
@@ -461,4 +489,17 @@ function groupBy(rows: CalendarNode[], key: (n: CalendarNode) => string | null):
     m.set(k, [...(m.get(k) ?? []), r]);
   }
   return m;
+}
+
+// Phone-sized screens get touch layouts: the week as a list, taps instead of drags.
+function useIsPhone(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 760px)');
+    const set = () => setPhone(mq.matches);
+    set();
+    mq.addEventListener('change', set);
+    return () => mq.removeEventListener('change', set);
+  }, []);
+  return phone;
 }
