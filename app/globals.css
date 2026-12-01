@@ -5474,3 +5474,63 @@ button.heat-cell:not(:disabled):hover {
 .wa-item[data-status='skipped'] {
   opacity: 0.5;
 }
+
+/* The side column scrolls on a computer: show a thin bar so it is clear there is more. */
+@media (min-width: 1181px) {
+  .cal-side {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+  }
+  .cal-side::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  .cal-side::-webkit-scrollbar-thumb {
+    background: var(--line-2);
+    border-radius: 3px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* iPhones zoom into any field with text under 16px; this keeps the view still. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  .input,
+  .textarea {
+    font-size: 16px !important;
+  }
+  .input {
+    height: 42px;
+  }
+
+  /* Forms you type into take the whole screen on a phone: header at the top under
+     the notch, the fields scroll, and the buttons stay pinned at the bottom. */
+  .sheet.full {
+    top: calc(var(--safe-t) + 8px);
+    bottom: 0;
+    max-height: none;
+    height: auto;
+    padding-bottom: 0;
+  }
+  .sheet.full .sheet-body {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 0;
+    overscroll-behavior: contain;
+  }
+  .sheet.full .bs {
+    min-height: 100%;
+  }
+  .sheet.full .bs-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: auto -18px 0;
+    padding: 12px 18px calc(12px + var(--safe-b));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .sheet.full .bs-foot .btn {
+    height: 42px;
+  }
+}

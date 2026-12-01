@@ -116,7 +116,7 @@ export default function BlockSheet({
   }
 
   return (
-    <Sheet open={Boolean(draft)} title={d.id ? 'Edit Block' : 'New Block'} onClose={onClose}>
+    <Sheet open={Boolean(draft)} title={d.id ? 'Edit Block' : 'New Block'} onClose={onClose} full>
       <form
         className="bs"
         onSubmit={(e) => {

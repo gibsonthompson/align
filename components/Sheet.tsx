@@ -10,11 +10,14 @@ export default function Sheet({
   title,
   onClose,
   children,
+  full = false,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  // On a phone, take the whole screen (forms you type into); otherwise a bottom sheet.
+  full?: boolean;
 }) {
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
@@ -72,7 +75,7 @@ export default function Sheet({
       <div className={`sheet-backdrop${closing ? ' closing' : ''}`} onClick={requestClose} aria-hidden />
       <div
         ref={panelRef}
-        className={`sheet${closing ? ' closing' : ''}`}
+        className={`sheet${full ? ' full' : ''}${closing ? ' closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

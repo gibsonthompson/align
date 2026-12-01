@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarDays, CalendarPlus, CalendarRange, ChevronLeft, ChevronRight, GripVertical, ListChecks, PieChart } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CalendarRange, ChevronLeft, ChevronRight, GripVertical, ListChecks } from 'lucide-react';
 import { addDaysISO, dueLabel, mondayOf, spanLabel, titleCase } from '@/lib/format';
 import { duration } from '@/lib/tz';
 import type { CalendarNode } from '@/lib/calendar';
@@ -43,6 +43,7 @@ export default function CalendarSide({
   return (
     <aside className="cal-side">
       <MiniMonth anchor={anchor} today={today} from={from} to={to} blocks={blocks} onPick={onPick} />
+      <Balance blocks={blocks} sectors={sectors} />
       {periods.length > 0 && (
         <section className="panel">
           <div className="panel-head">
@@ -118,7 +119,6 @@ export default function CalendarSide({
           <EmptyState Icon={ListChecks} title="Nothing Waiting" body="Actions marked ready to do show up here until they have a time on the calendar." />
         )}
       </section>
-      <Balance blocks={blocks} sectors={sectors} />
       <p className="cal-hint">
         {hint} <span className="mono">D W M</span> switch views, <span className="mono">T</span> today, <span className="mono">N</span> new block.
       </p>
@@ -226,7 +226,9 @@ function Balance({ blocks, sectors }: { blocks: CalBlock[]; sectors: Sector[] })
           ))}
         </div>
       ) : (
-        <EmptyState Icon={PieChart} title="No Time Planned" body="Hours on the calendar add up here by sector, so you can see where the week is going." />
+        <p className="panel-body dim" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+          Nothing on the calendar here yet. Planned hours add up by sector as you add blocks.
+        </p>
       )}
     </section>
   );
