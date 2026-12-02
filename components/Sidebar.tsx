@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, CalendarDays, ChevronRight, Images, Inbox, NotebookPen, Orbit, Pin, Plug, Search, Sun, UserRound } from 'lucide-react';
+import { Activity, CalendarDays, ChevronRight, Images, Inbox, NotebookPen, Orbit, Pin, Plug, Search, ShoppingBasket, Sun, UserRound } from 'lucide-react';
 import { NODE_KINDS } from '@/lib/kinds';
 import type { NodeType, ObjectRef, Sector } from '@/lib/types';
 import LogoMark from '@/components/LogoMark';
@@ -25,6 +25,7 @@ const NAV = [
   { href: '/search?status=inbox', label: 'Inbox', Icon: Inbox, key: 'inbox' },
   { href: '/calendar', label: 'Calendar', Icon: CalendarDays },
   { href: '/progress', label: 'Progress', Icon: Activity },
+  { href: '/groceries', label: 'Groceries', Icon: ShoppingBasket },
   { href: '/vision', label: 'Vision', Icon: Images },
   { href: '/profile', label: 'Profile', Icon: UserRound },
   { href: '/reviews', label: 'Reviews', Icon: NotebookPen },

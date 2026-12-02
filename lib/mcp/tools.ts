@@ -21,6 +21,8 @@ import {
   saveCapacity,
   saveLifestyle,
 } from '@/lib/profile';
+import { getGrocerySettings, getTrips } from '@/lib/grocery-data';
+import { CATEGORY_VALUES, cleanItem, groceryStats, looksLikeTopUp, toMoney, WEEKDAYS, type GroceryItem } from '@/lib/groceries';
 import type { Capacity, Fact, FactKind } from '@/lib/types';
 import type { NodeType, NodeStatus, Relation, Sector } from '@/lib/types';
 
@@ -1739,6 +1741,93 @@ const MODEL_PROPS: Record<string, unknown> = {
   method: { type: 'string', description: 'The math: the variables, the required rate, allowances for attrition and uncertainty' },
 };
 
+// ---------------------------------------------------------------------------
+// Groceries
+// ---------------------------------------------------------------------------
+
+async function getGroceriesTool(a: Args, ctx: Ctx) {
+  const [trips, settings] = await Promise.all([getTrips(), getGrocerySettings()]);
+  const today = todayISO();
+  const s = groceryStats(trips, settings, today);
+  const limit = Math.min(Math.max(Number(a.trips) || 8, 0), 40);
+  return {
+    today,
+    page_url: `${ctx.origin}/groceries`,
+    spending: { this_week: s.thisWeek, last_week: s.lastWeek, this_month: s.thisMonth, last_month: s.lastMonth, avg_week: s.avgWeek, avg_month: s.avgMonth, avg_full_trip: s.avgTrip, weekly_budget: settings.weekly_budget },
+    rhythm: {
+      food_lasts_days: s.lasts,
+      measured_from: s.lastsSource,
+      last_full_trip: s.lastTrip?.purchased_on ?? null,
+      days_since_last_trip: s.daysSince,
+      projected_run_out: s.runOutOn,
+      usual_shopping_day: s.commonDay ? WEEKDAYS[s.commonDay - 1] : null,
+      set_shopping_day: settings.shop_day ? WEEKDAYS[settings.shop_day - 1] : null,
+      next_planned_trip: s.nextPlanned,
+      runs_out_days_before_planned_trip: s.gapWarning,
+      advice: s.advice,
+    },
+    categories_last_30_days: s.categories.map((c) => ({ category: c.category, spent: c.total, share: Math.round(c.share * 100) })),
+    bought_most_last_90_days: s.topItems,
+    recent_trips: trips.slice(0, limit).map((t) => ({
+      id: t.id,
+      store: t.store,
+      date: t.purchased_on,
+      total: t.total,
+      top_up: t.top_up,
+      ran_out_on: t.ran_out_on,
+      items: a.include_items === false ? undefined : t.items.map((i) => ({ name: i.name, category: i.category, quantity: i.quantity, unit: i.unit, price: i.price, is_food: i.is_food })),
+    })),
+  };
+}
+
+async function logGroceryTripTool(a: Args, ctx: Ctx) {
+  const day = (date(a.date, 'date') ?? todayISO()) as string;
+  if (day > todayISO()) throw new ToolError('The trip date cannot be in the future.');
+  const items = (Array.isArray(a.items) ? a.items : []).map((i) => cleanItem(i as Record<string, unknown>)).filter((i): i is GroceryItem => i !== null).slice(0, 300);
+  const sum = Math.round(items.reduce((n, i) => n + i.price, 0) * 100) / 100;
+  const total = toMoney(a.total) ?? (items.length ? sum : null);
+  if (total === null || total < 0) throw new ToolError('Pass total (what the trip cost), or items with prices.');
+  const trips = await getTrips(120);
+  const topUp = typeof a.top_up === 'boolean' ? a.top_up : looksLikeTopUp(total, trips);
+  const { data, error } = await db().rpc('align_grocery_save', {
+    p_trip: {
+      id: '',
+      store: cleanText(a.store, 120),
+      purchased_on: day,
+      subtotal: toMoney(a.subtotal),
+      tax: toMoney(a.tax),
+      total,
+      top_up: topUp,
+      ran_out_on: '',
+      notes: cleanBody(a.notes, 2000),
+      receipt_paths: [],
+      source: 'chatgpt',
+    },
+    p_items: items,
+  });
+  if (error || !data) throw new ToolError('Could not save the trip.');
+  return { trip_id: data, date: day, total, items_saved: items.length, items_sum: sum, top_up: topUp, page_url: `${ctx.origin}/groceries` };
+}
+
+async function markFoodRanOutTool(a: Args) {
+  const day = (date(a.date, 'date') ?? todayISO()) as string;
+  if (day > todayISO()) throw new ToolError('That day has not happened yet.');
+  const { data } = await db()
+    .from('align_grocery_trips')
+    .select('id, purchased_on')
+    .eq('top_up', false)
+    .lte('purchased_on', day)
+    .order('purchased_on', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) throw new ToolError('No full grocery trip on or before that day.');
+  const { error } = await db().from('align_grocery_trips').update({ ran_out_on: day }).eq('id', data.id);
+  if (error) throw new ToolError('Could not save.');
+  const days = Math.max(1, Math.round((new Date(`${day}T12:00:00Z`).getTime() - new Date(`${data.purchased_on}T12:00:00Z`).getTime()) / 86_400_000));
+  return { trip_id: data.id, trip_date: data.purchased_on, ran_out_on: day, lasted_days: days };
+}
+
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
@@ -2323,6 +2412,60 @@ export const TOOLS: {
     annotations: WRITE,
     run: createArea,
   },
+  {
+    name: 'get_groceries',
+    title: 'Groceries',
+    description:
+      'Grocery spending and shopping rhythm from his scanned receipts: this week and month, weekly and monthly averages, budget, how many days a full trip of food lasts, projected run-out day, usual and set shopping day, advice, spend by category, items bought most with price changes, and recent trips with every item. Use it for food budgeting, meal planning, nutrition and picking a shopping day. trips sets how many recent trips to return (default 8).',
+    inputSchema: { type: 'object', properties: { trips: { type: 'integer' }, include_items: { type: 'boolean' } } },
+    annotations: READ,
+    run: getGroceriesTool,
+  },
+  {
+    name: 'log_grocery_trip',
+    title: 'Log a grocery trip',
+    description:
+      'Save a grocery trip, for example from a receipt photo Gibson sends you. Read every purchased line: name (clear, Title Case, abbreviations expanded), raw_name as printed, category, quantity and unit, price after any discount printed under it, is_food. date is YYYY-MM-DD (default today). total is what was charged. top_up is true for a small fill-in trip; leave it out and Align decides from the total. Confirm the store, date, total and item count with him before saving.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        store: { type: 'string' },
+        date: { type: 'string' },
+        subtotal: { type: 'number' },
+        tax: { type: 'number' },
+        total: { type: 'number' },
+        top_up: { type: 'boolean' },
+        notes: { type: 'string' },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              raw_name: { type: 'string' },
+              category: { type: 'string', enum: CATEGORY_VALUES },
+              quantity: { type: 'number' },
+              unit: { type: 'string' },
+              price: { type: 'number' },
+              is_food: { type: 'boolean' },
+            },
+            required: ['name', 'price'],
+          },
+        },
+      },
+      required: ['total'],
+    },
+    annotations: WRITE,
+    run: logGroceryTripTool,
+  },
+  {
+    name: 'mark_food_ran_out',
+    title: 'Food ran out',
+    description: 'Record that the groceries from his last full trip ran out on a day (default today). This is how Align learns how long a trip of food lasts.',
+    inputSchema: { type: 'object', properties: { date: { type: 'string' } } },
+    annotations: WRITE,
+    run: markFoodRanOutTool,
+  },
 ];
 
 export const INSTRUCTIONS = `Align is Gibson's personal life operating system. Every part of his life, from the lifestyle he is building down to today's action, is a page that links to everything it touches. Act as his strategic life architect, not a task generator. The purpose is a fulfilling life: productivity, money and goal achievement are means, not the measure of his worth. Protect time for leisure, relationships, exploration, rest and unstructured enjoyment.
@@ -2354,5 +2497,7 @@ Research. For anything in the real world (races, classes, clubs, venues, product
 Profile and privacy. Save durable facts with save_facts, with the right kind (fact, preference, constraint, resource, value, environment, community, routine, assumption). Mark inferences confirmed: false, circumstances that will change temporary with valid_until, and anything private sensitive: true. When a fact changes, save the new one with replaces_id so the history stays. Record the overall lifestyle vision, non-negotiables and ideal week with set_lifestyle. Sensitive facts stay out of reads unless he asks.
 
 Integrity. Never silently overwrite a goal, duplicate a commitment, or schedule a substantial obligation without his approval; say what you are about to write and why. Archive instead of deleting; completed work and past decisions stay on record. After writing, share the page links so he can open them in Align.
+
+Groceries. get_groceries has his grocery spending, how long a trip of food lasts and what he buys. Use it for food budgets, meal plans and nutrition. When he sends a receipt photo, read it and save it with log_grocery_trip; when he says the food ran out, use mark_food_ran_out.
 
 Style for anything written into Align: plain and specific, sentence case titles, no em dashes, never the words "tackle" or "tackling".`;

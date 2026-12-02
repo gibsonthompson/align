@@ -5557,3 +5557,479 @@ button.heat-cell:not(:disabled):hover {
     padding-bottom: calc(60dvh + 24px);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Groceries
+   --------------------------------------------------------------------------- */
+
+.gr-stat-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gr-money {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.gr-note {
+  font-size: 12.5px;
+}
+
+.gr-hint {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.gr-empty-note {
+  padding: 16px 14px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.gr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.gr-more {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* Chart */
+.gr-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* Shopping rhythm */
+.gr-rhythm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gr-lasts-value {
+  margin-top: 4px;
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.gr-lasts-value .dim {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.gr-lasts .gr-hint {
+  display: block;
+  margin-top: 4px;
+}
+
+.gr-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.gr-fact b {
+  font-size: 13px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gr-fact b.late,
+.gr-sum .late {
+  color: var(--red);
+}
+
+.gr-advice {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+
+.gr-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gr-settings .field {
+  margin-bottom: 0;
+}
+
+.gr-ranout-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gr-ranout-row .btn {
+  flex: none;
+}
+
+.gr-warn {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border-radius: var(--r-sm);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  color: var(--amber);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.gr-warn svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.gr-warn div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Sheets: the receipt review and a trip need more room than a normal sheet. */
+.sheet:has(.gr-form),
+.sheet:has(.gr-trip) {
+  width: min(820px, calc(100vw - 32px));
+  max-height: min(860px, 86dvh);
+  top: 7vh;
+}
+
+.gr-form,
+.gr-trip,
+.gr-scan {
+  display: flex;
+  flex-direction: column;
+}
+
+.gr-form > .gr-warn,
+.gr-trip > .gr-thumbs,
+.gr-form > .gr-thumbs {
+  margin-bottom: 14px;
+}
+
+.gr-scan {
+  gap: 14px;
+}
+
+.gr-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 10px;
+}
+
+.gr-fields .gr-store {
+  grid-column: span 2;
+}
+
+.gr-items-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.gr-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.gr-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 72px 88px 32px;
+  gap: 6px;
+  align-items: center;
+}
+
+.gr-item .gr-price,
+.gr-item .gr-qty .input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-qty {
+  position: relative;
+  min-width: 0;
+}
+
+.gr-qty span {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11.5px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* Spending chart: neutral bars, weeks over budget in amber. */
+.gr-spend .mchart-bar {
+  fill: color-mix(in srgb, var(--text) 42%, var(--panel-2));
+}
+
+.gr-spend .mchart-bar[data-over='true'] {
+  fill: var(--amber);
+}
+
+.gr-spend .mchart-bar[data-hover='true'] {
+  fill: var(--text);
+}
+
+.gr-spend-foot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.gr-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.gr-sum b {
+  color: var(--text);
+}
+
+/* Receipt photos */
+.gr-thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  align-items: center;
+}
+
+.gr-thumb {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 84px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.gr-thumbs.big .gr-thumb {
+  width: 120px;
+  height: 160px;
+}
+
+.gr-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+
+.gr-thumb-x {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+}
+
+.gr-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 30px 20px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r);
+  background: var(--bg);
+  text-align: center;
+  color: var(--text-2);
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.gr-drop:hover:not(:disabled) {
+  border-color: #45454d;
+  background: var(--hover);
+}
+
+.gr-drop b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gr-drop span {
+  max-width: 340px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-wrap: pretty;
+}
+
+/* One trip */
+.gr-trip-stats {
+  margin-bottom: 14px;
+}
+
+.gr-trip-stats .stat {
+  padding: 10px 12px;
+}
+
+.gr-trip-stats .stat-value {
+  font-size: 18px;
+  margin-top: 3px;
+}
+
+.gr-ranout {
+  display: flex;
+  gap: 8px;
+}
+
+.gr-ranout .input {
+  max-width: 200px;
+}
+
+.gr-trip .field .gr-hint {
+  margin-top: 2px;
+}
+
+.gr-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+
+.gr-groups[data-odd='true'] > :last-child {
+  grid-column: 1 / -1;
+}
+
+.gr-group {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.gr-group-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.gr-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gr-line:last-child {
+  border-bottom: 0;
+}
+
+.gr-line-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .gr-page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .gr-page-head .progress-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gr-page-head .gr-note {
+    grid-column: 1 / -1;
+  }
+  .gr-spend-foot .gr-hint {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gr-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gr-item {
+    grid-template-columns: minmax(0, 1fr) 70px 82px 32px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .gr-item .gr-name {
+    grid-column: 1 / -1;
+  }
+  .gr-item .gr-cat {
+    grid-column: 1;
+  }
+  .gr-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gr-ranout-row {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+  .gr-chart-head .panel-note {
+    display: none;
+  }
+  .sheet:has(.gr-form),
+  .sheet:has(.gr-trip) {
+    width: 100%;
+    max-height: 92dvh;
+    top: auto;
+  }
+}
