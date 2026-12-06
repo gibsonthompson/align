@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Loader2, Plus, Repeat } from 'lucide-react';
 import { createBlock, deleteBlock, placeHabits, updateBlock, updateNode, createRepeating } from '@/app/actions';
-import { addDaysISO, todayISO } from '@/lib/format';
+import { addDaysISO, shortDate, todayISO } from '@/lib/format';
 import { clock, duration, nowZoned, zonedToUtc } from '@/lib/tz';
 import { sectorLookup } from '@/lib/sectors';
 import type { CalendarData, CalendarNode, CalendarView } from '@/lib/calendar';
@@ -224,10 +224,10 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
         if (!gone.ok) return gone.error;
         setBlocks((list) => list.filter((x) => x.id !== d.id));
       }
-      const res = await createRepeating({ title: d.title, notes: d.notes, nodeId: d.nodeId, sectorId: d.nodeId ? null : d.sectorId, date: d.date, start: d.start, end: d.end, days: d.repeat });
+      const res = await createRepeating({ title: d.title, notes: d.notes, nodeId: d.nodeId, sectorId: d.nodeId ? null : d.sectorId, date: d.date, start: d.start, end: d.end, days: d.repeat, until: d.repeatUntil ?? null });
       if (!res.ok) return res.error;
       setDraft(null);
-      say({ text: 'Repeating. It stays on your calendar for the weeks ahead.' });
+      say({ text: d.repeatUntil ? `Repeating through ${shortDate(d.repeatUntil)}.` : 'Repeating. It stays on your calendar for the weeks ahead.' });
       router.refresh();
       return null;
     }

@@ -8,6 +8,7 @@ import { clock, duration } from '@/lib/tz';
 import { kindIcon, kindLabel } from '@/lib/kinds';
 import type { BlockStatus, ObjectRef, Sector } from '@/lib/types';
 import Sheet from '@/components/Sheet';
+import RepeatUntil from '@/components/calendar/RepeatUntil';
 import Dropdown from '@/components/Dropdown';
 import { DAY_MIN, longDate, SNAP, type Draft } from '@/components/calendar/shared';
 
@@ -259,6 +260,12 @@ export default function BlockSheet({
           </div>
         ) : (
           <RepeatPicker days={d.repeat ?? []} onChange={(repeat) => set({ repeat })} linked={d.nodeTitle ?? null} />
+        )}
+        {!d.routine && (d.repeat?.length ?? 0) > 0 && (
+          <div className="field">
+            <span className="field-label">Until</span>
+            <RepeatUntil from={d.date} value={d.repeatUntil ?? null} onChange={(repeatUntil) => set({ repeatUntil })} />
+          </div>
         )}
 
         {d.id && !(d.repeat?.length) && (

@@ -26,6 +26,7 @@ export function scheduleLabel(h: Pick<Habit, 'schedule' | 'days' | 'per_week' | 
 // Is a session expected on this exact day (for daily and weekday habits)?
 export function scheduledOn(h: Habit, day: string): boolean {
   if (day < h.started_on) return false;
+  if (h.ends_on && day > h.ends_on) return false;
   if (h.schedule === 'daily') return true;
   if (h.schedule === 'days') return h.days.includes(isoDow(day));
   return false;
@@ -57,7 +58,9 @@ export function habitStat(h: Habit, logs: HabitLog[], today: string): HabitStat 
 
   const doneToday = done.has(today);
   const skippedToday = skipped.has(today);
-  const dueToday = !h.paused && (h.schedule === 'per_week' ? weekDone < weekTarget || doneToday : scheduledOn(h, today));
+  // After its last day a repeat is finished: nothing is due and no misses count.
+  const ended = !!h.ends_on && today > h.ends_on;
+  const dueToday = !h.paused && !ended && (h.schedule === 'per_week' ? weekDone < weekTarget || doneToday : scheduledOn(h, today));
 
   // Streak: consecutive scheduled days done (skips do not break it), or consecutive weeks on target.
   let streak = 0;
@@ -82,14 +85,15 @@ export function habitStat(h: Habit, logs: HabitLog[], today: string): HabitStat 
 
   // Four-week rate, counting only full past days.
   const from = addDaysISO(today, -28) < h.started_on ? h.started_on : addDaysISO(today, -28);
+  const until = ended ? addDaysISO(h.ends_on!, 1) : today;
   let expected = 0;
   let hit = 0;
   if (h.schedule === 'per_week') {
-    const days = Math.max(0, Math.round((new Date(`${today}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) / 86_400_000));
+    const days = Math.max(0, Math.round((new Date(`${until}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) / 86_400_000));
     expected = Math.round(((h.per_week ?? 1) * days) / 7);
-    for (let d = from; d < today; d = addDaysISO(d, 1)) if (done.has(d)) hit++;
+    for (let d = from; d < until; d = addDaysISO(d, 1)) if (done.has(d)) hit++;
   } else {
-    for (let d = from; d < today; d = addDaysISO(d, 1)) {
+    for (let d = from; d < until; d = addDaysISO(d, 1)) {
       if (!scheduledOn(h, d) || skipped.has(d)) continue;
       expected++;
       if (done.has(d)) hit++;
@@ -112,7 +116,7 @@ export function habitStat(h: Habit, logs: HabitLog[], today: string): HabitStat 
 
 // Days a habit should land on this week, from today on, spaced out evenly.
 export function plannedDays(h: Habit, weekStart: string, today: string, alreadyDone: Set<string>, alreadyBooked: Set<string>): string[] {
-  const days = Array.from({ length: 7 }, (_, i) => addDaysISO(weekStart, i)).filter((d) => d >= today && d >= h.started_on);
+  const days = Array.from({ length: 7 }, (_, i) => addDaysISO(weekStart, i)).filter((d) => d >= today && d >= h.started_on && (!h.ends_on || d <= h.ends_on));
   if (h.schedule === 'daily' || h.schedule === 'days') return days.filter((d) => scheduledOn(h, d) && !alreadyDone.has(d) && !alreadyBooked.has(d));
   const need = (h.per_week ?? 1) - [...alreadyDone, ...alreadyBooked].filter((d) => d >= weekStart && d <= addDaysISO(weekStart, 6)).length;
   if (need <= 0) return [];

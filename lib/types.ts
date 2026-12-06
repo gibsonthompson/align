@@ -290,6 +290,8 @@ export interface Habit {
   window_end: number | null;
   auto_place: boolean;
   auto_skip?: string[];
+  // Last day it repeats; null keeps it going.
+  ends_on?: string | null;
   paused: boolean;
   started_on: string;
 }

@@ -5,7 +5,7 @@ import { utcToZoned, zonedToUtc } from '@/lib/tz';
 import { habitStat, measureModel, measureStat, plannedDays, type HabitStat, type MeasureModel, type MeasureStat } from '@/lib/habits';
 import type { Habit, HabitLog, Measure, MeasureLog, NodeStatus, NodeType } from '@/lib/types';
 
-export const HABIT_COLS = 'id, node_id, schedule, days, per_week, minutes, window_start, window_end, auto_place, auto_skip, paused, started_on';
+export const HABIT_COLS = 'id, node_id, schedule, days, per_week, minutes, window_start, window_end, auto_place, auto_skip, ends_on, paused, started_on';
 export const MEASURE_COLS =
   'id, node_id, sector_id, name, unit, kind, direction, period, start_value, target_value, target_date, archived, sort, created_at, baseline_date, curve, assumptions, scenarios, method';
 
@@ -196,8 +196,9 @@ export async function autoPlaceHabits(from: string, to: string): Promise<number>
   const horizon = addDaysISO(today, AUTO_PLACE_WEEKS * 7 - 1);
   const end = to > horizon ? horizon : to;
   if (start > end) return 0;
-  const { data } = await db().from('align_habits').select('id').eq('auto_place', true).eq('paused', false).limit(200);
-  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+  const { data } = await db().from('align_habits').select('id, ends_on').eq('auto_place', true).eq('paused', false).limit(200);
+  // Repeats that already ended have nothing left to place.
+  const ids = ((data ?? []) as { id: string; ends_on: string | null }[]).filter((r) => !r.ends_on || r.ends_on >= start).map((r) => r.id);
   if (!ids.length) return 0;
   let placed = 0;
   for (let w = mondayOf(start); w <= end; w = addDaysISO(w, 7)) {
@@ -218,4 +219,14 @@ export async function rememberRemovedSession(nodeId: string | null, day: string)
   const today = todayISO();
   const next = [...skip, day].filter((d) => d >= today).sort().slice(-400);
   await db().from('align_habits').update({ auto_skip: next }).eq('id', data.id);
+}
+
+// When a repeat is cut short, the planned sessions after its new last day go.
+export async function clearSessionsAfter(nodeId: string, endsOn: string) {
+  await db()
+    .from('align_blocks')
+    .delete()
+    .eq('node_id', nodeId)
+    .eq('status', 'planned')
+    .gte('start_at', zonedToUtc(addDaysISO(endsOn, 1), 0).toISOString());
 }

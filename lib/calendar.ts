@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from '@/lib/db';
 import { requireSession } from '@/lib/auth';
-import { addDaysISO, isISODate, mondayOf, todayISO } from '@/lib/format';
+import { addDaysISO, isISODate, mondayOf, shortDate, todayISO } from '@/lib/format';
 import { zonedToUtc } from '@/lib/tz';
 import { getSectors } from '@/lib/data';
 import { autoPlaceHabits } from '@/lib/progress';
@@ -60,13 +60,13 @@ export async function loadBlocks(from: string, to: string): Promise<Block[]> {
   if (ids.length) {
     const [{ data: nodes }, { data: habits }] = await Promise.all([
       db().from('align_nodes').select('id, title, type, status, effort_minutes, done_criteria').in('id', ids),
-      db().from('align_habits').select('node_id, schedule, days, per_week, minutes, window_start, window_end, auto_place').in('node_id', ids),
+      db().from('align_habits').select('node_id, schedule, days, per_week, minutes, window_start, window_end, auto_place, ends_on').in('node_id', ids),
     ]);
     // Sessions of a repeating routine say so, so the editor shows the routine instead of offering to repeat it again.
     const routine = new Map(
-      ((habits ?? []) as (Pick<Habit, 'node_id' | 'schedule' | 'days' | 'per_week' | 'minutes' | 'window_start' | 'window_end' | 'auto_place'>)[]).map((h) => [
+      ((habits ?? []) as (Pick<Habit, 'node_id' | 'schedule' | 'days' | 'per_week' | 'minutes' | 'window_start' | 'window_end' | 'auto_place' | 'ends_on'>)[]).map((h) => [
         h.node_id,
-        `${routineLabel(h)}${h.auto_place ? ', kept on the calendar' : ''}`,
+        `${routineLabel(h)}${h.ends_on ? `, until ${shortDate(h.ends_on)}` : h.auto_place ? ', kept on the calendar' : ''}`,
       ]),
     );
     const map = new Map(((nodes ?? []) as NonNullable<Block['node']>[]).map((n) => [n.id, { ...n, routine: routine.get(n.id) ?? null }]));

@@ -34,6 +34,8 @@ export interface Draft {
   sectorAuto?: boolean;
   // Days it repeats on, 1 Monday to 7 Sunday. Empty or missing: just this once.
   repeat?: number[];
+  // Last day it repeats; null or missing keeps it going.
+  repeatUntil?: string | null;
   // Set when this block is one session of a repeating routine: how it repeats.
   routine?: string | null;
 }

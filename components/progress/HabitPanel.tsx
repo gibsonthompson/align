@@ -6,9 +6,11 @@ import { CalendarPlus, Check, Flame, Loader2, Pencil, Repeat, Trash2 } from 'luc
 import { checkIn, placeHabits, removeHabit, setHabit, type HabitConfig } from '@/app/actions';
 import { scheduleLabel, WEEKDAYS } from '@/lib/habits';
 import { clock } from '@/lib/tz';
+import { todayISO } from '@/lib/format';
 import type { HabitRow } from '@/lib/progress';
 import type { HabitSchedule } from '@/lib/types';
 import Dropdown from '@/components/Dropdown';
+import RepeatUntil from '@/components/calendar/RepeatUntil';
 import EmptyState from '@/components/EmptyState';
 import HeatStrip from '@/components/progress/HeatStrip';
 
@@ -31,6 +33,7 @@ function toForm(h: HabitRow | null, cadence: string): Form {
       window_end: h.window_end,
       auto_place: h.auto_place,
       paused: h.paused,
+      ends_on: h.ends_on ?? null,
     };
   }
   // A cadence like "4 times a week, 20 minutes" gives a head start.
@@ -46,6 +49,7 @@ function toForm(h: HabitRow | null, cadence: string): Form {
     window_end: null,
     auto_place: false,
     paused: false,
+    ends_on: null,
   };
 }
 
@@ -135,6 +139,10 @@ export default function HabitPanel({ nodeId, habit, cadence, today, archived }: 
           <span className="field-label">Latest end</span>
           <Dropdown label="Latest end time" value={f.window_end === null ? '' : String(f.window_end)} options={endOpts} onChange={(v) => set({ window_end: v === '' ? null : Number(v) })} />
         </div>
+      </div>
+      <div className="field" style={{ marginBottom: 12 }}>
+        <span className="field-label">Repeats until</span>
+        <RepeatUntil from={habit?.started_on && habit.started_on > todayISO() ? habit.started_on : todayISO()} value={f.ends_on} onChange={(ends_on) => set({ ends_on })} />
       </div>
       <div className="hp-switches">
         <label className="hp-switch">

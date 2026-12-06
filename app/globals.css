@@ -6089,3 +6089,34 @@ button.heat-cell:not(:disabled):hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Repeat end: Keeps Going / This Week Only / For 4 Weeks / Until A Date */
+.ru {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ru .bs-repeat {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ru .bs-repeat .tag {
+  justify-content: center;
+  white-space: nowrap;
+}
+.ru-date {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ru-note {
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .ru .bs-repeat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

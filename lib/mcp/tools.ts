@@ -4,7 +4,7 @@ import { isId, cleanBody, cleanLink, cleanText, slugify } from '@/lib/ids';
 import { isISODate, todayISO, addDaysISO, titleCase } from '@/lib/format';
 import { NODE_KINDS, PERIOD_TYPES } from '@/lib/kinds';
 import { hhmm, parseClock, TZ, utcToZoned, zonedToUtc } from '@/lib/tz';
-import { autoPlaceHabits, getHabits, getMeasures, placeHabitSessions, rememberRemovedSession, type HabitRow, type MeasureRow } from '@/lib/progress';
+import { autoPlaceHabits, clearSessionsAfter, getHabits, getMeasures, placeHabitSessions, rememberRemovedSession, type HabitRow, type MeasureRow } from '@/lib/progress';
 import { scheduleLabel } from '@/lib/habits';
 import { guessSector } from '@/lib/classify';
 import { CURVE_LABEL, MODEL_STATUS_LABEL } from '@/lib/habits';
@@ -1492,6 +1492,7 @@ function habitOut(h: HabitRow, ctx: Ctx) {
     schedule: scheduleLabel(h),
     ...(h.window_start !== null ? { window: `${hhmm(h.window_start)} to ${hhmm(h.window_end ?? 1440)}` } : {}),
     paused: h.paused,
+    ...(h.ends_on ? { until: h.ends_on } : {}),
     this_week: `${h.stat.weekDone} of ${h.stat.weekTarget}`,
     due_today: h.stat.dueToday,
     done_today: h.stat.doneToday,
@@ -1568,6 +1569,9 @@ async function setHabitTool(a: Args, ctx: Ctx) {
   const we = a.latest_end === undefined || a.latest_end === null ? null : parseClock(a.latest_end);
   if ((a.earliest && ws === null) || (a.latest_end && we === null)) throw new ToolError('earliest and latest_end are times like "06:00" and "09:00".');
   if (ws !== null && we !== null && we <= ws) throw new ToolError('latest_end has to be after earliest.');
+  // until: the last day it repeats ("this week only", "until Dec 20"); null clears it; leave out to keep what it has.
+  const until = a.until === undefined ? undefined : a.until === null || a.until === '' ? null : String(a.until);
+  if (until && (!isISODate(until) || until < todayISO())) throw new ToolError('until is a date like 2026-12-20, today or later.');
   const since = new Date().toISOString();
   const { error } = await db()
     .from('align_habits')
@@ -1582,10 +1586,12 @@ async function setHabitTool(a: Args, ctx: Ctx) {
         window_end: we,
         auto_place: a.place_on_calendar === true,
         paused: a.paused === true,
+        ...(until !== undefined ? { ends_on: until } : {}),
       },
       { onConflict: 'node_id' },
     );
   if (error) throw new ToolError('Could not save the habit.');
+  if (until) await clearSessionsAfter(n.id, until);
   await db().from('align_nodes').update({ actionable: true, brain_state: 'actionable' }).eq('id', n.id);
   // Kept on the calendar: its sessions fill the next two weeks now and keep filling as weeks come.
   if (a.place_on_calendar === true) await autoPlaceHabits(todayISO(), addDaysISO(todayISO(), 13)).catch(() => 0);
@@ -2135,7 +2141,7 @@ export const TOOLS: {
     name: 'set_habit',
     title: 'Make a page a habit',
     description:
-      'Turn a page (usually a weekly commitment) into a habit with a schedule, or change its schedule: "daily", "days" with days like ["mon","wed","fri"], or "per_week" with times_per_week. Optional minutes per session, a time window (earliest, latest_end as HH:MM), place_on_calendar, paused. With place_on_calendar the habit keeps itself on the calendar for the weeks ahead (no need to call place_habits); for a fixed-time routine like the gym Monday to Saturday 6:30 to 8:30, set the window to exactly that time and minutes to its length. A session Gibson deletes stays gone for that day.',
+      'Turn a page (usually a weekly commitment) into a habit with a schedule, or change its schedule: "daily", "days" with days like ["mon","wed","fri"], or "per_week" with times_per_week. Optional minutes per session, a time window (earliest, latest_end as HH:MM), place_on_calendar, paused. With place_on_calendar the habit keeps itself on the calendar for the weeks ahead (no need to call place_habits); for a fixed-time routine like the gym Monday to Saturday 6:30 to 8:30, set the window to exactly that time and minutes to its length. A session Gibson deletes stays gone for that day. Set until for a repeat that stops ("this week only", "until the 20th").',
     inputSchema: {
       type: 'object',
       properties: {
@@ -2148,6 +2154,7 @@ export const TOOLS: {
         latest_end: { type: 'string', description: 'HH:MM' },
         place_on_calendar: { type: 'boolean' },
         paused: { type: 'boolean' },
+        until: { type: ['string', 'null'], description: 'YYYY-MM-DD, the last day it repeats ("this week only" is this Sunday). null keeps it going. Planned sessions after it are removed.' },
       },
       required: ['page_id', 'schedule'],
     },

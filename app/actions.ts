@@ -9,8 +9,8 @@ import { hasSession } from '@/lib/auth';
 import { missingEnvNames } from '@/lib/env';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { cleanBody, cleanLink, cleanText, isId, slugify } from '@/lib/ids';
-import { addDaysISO, isISODate, titleCase, todayISO } from '@/lib/format';
-import { autoPlaceHabits, placeHabitSessions, rememberRemovedSession, type PlaceResult } from '@/lib/progress';
+import { addDaysISO, isISODate, shortDate, titleCase, todayISO } from '@/lib/format';
+import { autoPlaceHabits, clearSessionsAfter, placeHabitSessions, rememberRemovedSession, type PlaceResult } from '@/lib/progress';
 import { guessSector, type SectorGuess } from '@/lib/classify';
 import { clock, utcToZoned, zonedToUtc } from '@/lib/tz';
 import { BLOCK_COLS } from '@/lib/calendar';
@@ -849,6 +849,8 @@ export async function createRepeating(input: {
   start: number;
   end: number;
   days: number[];
+  // Last day it repeats; null keeps it going.
+  until?: string | null;
 }): Promise<ActionResult<{ pageId: string; placed: number }>> {
   if (!(await hasSession())) return err(SIGNED_OUT);
   const times = blockTimes(input.date, input.start, input.end);
@@ -857,6 +859,8 @@ export async function createRepeating(input: {
   if (!days.length) return err('Pick the days it repeats on.');
   const minutes = input.end - input.start;
   if (minutes < 5 || minutes > 600) return err('A repeating block is 5 minutes to 10 hours.');
+  const until = input.until || null;
+  if (until && (!isISODate(until) || until < input.date)) return err('The last day has to be on or after the first.');
 
   let title = titleCase(cleanText(input.title ?? '', 300));
   let pageId: string | null = null;
@@ -902,7 +906,7 @@ export async function createRepeating(input: {
     pageId = made.data.id;
     await db()
       .from('align_nodes')
-      .update({ cadence: `${when}, ${clock(input.start)} to ${clock(input.end)}`, body: cleanBody(input.notes ?? '', 20000), effort_minutes: minutes })
+      .update({ cadence: `${when}, ${clock(input.start)} to ${clock(input.end)}${until ? `, until ${shortDate(until)}` : ''}`, body: cleanBody(input.notes ?? '', 20000), effort_minutes: minutes })
       .eq('id', pageId);
   }
 
@@ -916,7 +920,8 @@ export async function createRepeating(input: {
   });
   if (!habit.ok) return err(habit.error);
   // It starts on the day picked, then keeps itself on the calendar.
-  await db().from('align_habits').update({ started_on: input.date, auto_place: true, auto_skip: [] }).eq('node_id', pageId);
+  await db().from('align_habits').update({ started_on: input.date, ends_on: until, auto_place: true, auto_skip: [] }).eq('node_id', pageId);
+  if (until) await clearSessionsAfter(pageId, until);
   // Fill the calendar from the chosen first day.
   let placed = 0;
   try {
@@ -941,6 +946,8 @@ export interface HabitConfig {
   window_end?: number | null;
   auto_place?: boolean;
   paused?: boolean;
+  // Last day it repeats; null keeps it going; leave out to keep what it has.
+  ends_on?: string | null;
 }
 
 function habitRow(c: HabitConfig): Record<string, unknown> | string {
@@ -955,6 +962,8 @@ function habitRow(c: HabitConfig): Record<string, unknown> | string {
   const we = c.window_end ?? null;
   if ((ws !== null && !(Number.isInteger(ws) && ws >= 0 && ws < 1440)) || (we !== null && !(Number.isInteger(we) && we > 0 && we <= 1440))) return 'That time window is not valid.';
   if (ws !== null && we !== null && we <= ws) return 'The window has to end after it starts.';
+  if (c.ends_on && !isISODate(c.ends_on)) return 'Pick the last day it repeats.';
+  if (c.ends_on && c.ends_on < todayISO()) return 'The last day cannot be in the past.';
   return {
     schedule: c.schedule,
     days: c.schedule === 'days' ? days : [],
@@ -964,6 +973,7 @@ function habitRow(c: HabitConfig): Record<string, unknown> | string {
     window_end: we,
     ...(c.auto_place !== undefined ? { auto_place: Boolean(c.auto_place) } : {}),
     ...(c.paused !== undefined ? { paused: Boolean(c.paused) } : {}),
+    ...(c.ends_on !== undefined ? { ends_on: c.ends_on || null } : {}),
   };
 }
 
@@ -974,6 +984,7 @@ export async function setHabit(nodeId: string, config: HabitConfig): Promise<Act
   if (typeof row === 'string') return err(row);
   const { data, error } = await db().from('align_habits').upsert({ node_id: nodeId, ...row }, { onConflict: 'node_id' }).select('id').single();
   if (error || !data) return err(dbError(error, 'Could not save the habit. Try again.'));
+  if (row.ends_on) await clearSessionsAfter(nodeId, row.ends_on as string);
   // A habit is ongoing, so it is something to do rather than something to break down.
   await db().from('align_nodes').update({ actionable: true, brain_state: 'actionable' }).eq('id', nodeId).eq('actionable', false);
   // Kept on the calendar: fill the next two weeks straight away.
