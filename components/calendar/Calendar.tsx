@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Loader2, Plus, Repeat } from 'lucide-react';
-import { createBlock, deleteBlock, placeHabits, updateBlock, updateNode } from '@/app/actions';
+import { createBlock, deleteBlock, placeHabits, updateBlock, updateNode, createRepeating } from '@/app/actions';
 import { addDaysISO, todayISO } from '@/lib/format';
 import { clock, duration, nowZoned, zonedToUtc } from '@/lib/tz';
 import { sectorLookup } from '@/lib/sectors';
@@ -217,6 +217,20 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
   }
 
   async function save(d: Draft): Promise<string | null> {
+    // Repeating: it becomes a routine with a habit that fills the calendar.
+    if (d.repeat?.length) {
+      if (d.id) {
+        const gone = await deleteBlock(d.id);
+        if (!gone.ok) return gone.error;
+        setBlocks((list) => list.filter((x) => x.id !== d.id));
+      }
+      const res = await createRepeating({ title: d.title, notes: d.notes, nodeId: d.nodeId, sectorId: d.nodeId ? null : d.sectorId, date: d.date, start: d.start, end: d.end, days: d.repeat });
+      if (!res.ok) return res.error;
+      setDraft(null);
+      say({ text: 'Repeating. It stays on your calendar for the weeks ahead.' });
+      router.refresh();
+      return null;
+    }
     if (d.id) {
       const res = await updateBlock(d.id, { title: d.title, notes: d.notes, nodeId: d.nodeId, sectorId: d.nodeId ? undefined : d.sectorId, sectorAuto: d.sectorAuto, date: d.date, start: d.start, end: d.end, status: d.status });
       if (!res.ok) return res.error;
@@ -275,6 +289,7 @@ export default function Calendar({ data, explicitView, scheduleNode }: { data: C
       status: b.status,
       sectorId: b.sector_id,
       sectorAuto: Boolean(b.sector_auto),
+      routine: b.node?.routine ?? null,
     });
   }
 

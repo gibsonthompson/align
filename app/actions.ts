@@ -10,9 +10,9 @@ import { missingEnvNames } from '@/lib/env';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { cleanBody, cleanLink, cleanText, isId, slugify } from '@/lib/ids';
 import { addDaysISO, isISODate, titleCase, todayISO } from '@/lib/format';
-import { placeHabitSessions, type PlaceResult } from '@/lib/progress';
+import { autoPlaceHabits, placeHabitSessions, rememberRemovedSession, type PlaceResult } from '@/lib/progress';
 import { guessSector, type SectorGuess } from '@/lib/classify';
-import { zonedToUtc } from '@/lib/tz';
+import { clock, utcToZoned, zonedToUtc } from '@/lib/tz';
 import { BLOCK_COLS } from '@/lib/calendar';
 import { NODE_KINDS, PERIOD_TYPES, SECTOR_ICON_NAMES } from '@/lib/kinds';
 import type { ActionResult, AlignNode, Block, BlockStatus, HabitSchedule, BrainMessage, BrainProposal, BrainReply, NodeStatus, NodeType, ObjectRef, ObjectType, Relation, Sector } from '@/lib/types';
@@ -800,6 +800,8 @@ export async function updateBlock(
     row.status = patch.status;
   }
   if (!Object.keys(row).length) return err('Nothing to change.');
+  // Moving a repeating session to another day keeps its old day empty.
+  const { data: before } = row.start_at ? await db().from('align_blocks').select('node_id, start_at').eq('id', id).maybeSingle() : { data: null };
   // Unlinking a block needs a title of its own.
   if (row.node_id === null && row.title === undefined) {
     const { data: cur } = await db().from('align_blocks').select('title, node_id').eq('id', id).maybeSingle();
@@ -815,6 +817,10 @@ export async function updateBlock(
   const { data, error } = await db().from('align_blocks').update(row).eq('id', id).select(BLOCK_COLS).maybeSingle();
   if (error) return err(dbError(error, 'Could not save. Try again.'));
   if (!data) return err('That block is gone. Reload the calendar.');
+  if (before?.start_at) {
+    const oldDay = utcToZoned(before.start_at as string).date;
+    if (oldDay !== utcToZoned((data as Block).start_at).date) await rememberRemovedSession(before.node_id as string | null, oldDay);
+  }
   refresh();
   return { ok: true, data: { block: data as Block } };
 }
@@ -822,10 +828,104 @@ export async function updateBlock(
 export async function deleteBlock(id: string): Promise<ActionResult> {
   if (!(await hasSession())) return err(SIGNED_OUT);
   if (!isId(id)) return err('That block is already gone.');
+  const { data: cur } = await db().from('align_blocks').select('node_id, start_at').eq('id', id).maybeSingle();
   const { error } = await db().from('align_blocks').delete().eq('id', id);
   if (error) return err(dbError(error, 'Could not remove it. Try again.'));
+  // A repeating session removed from a day stays removed from that day.
+  if (cur?.start_at) await rememberRemovedSession(cur.node_id as string | null, utcToZoned(cur.start_at as string).date);
   refresh();
   return { ok: true };
+}
+
+// A block that repeats becomes a habit: a Weekly Commitment page (under the goal
+// it was linked to, or in its sector) with the days and time, kept on the
+// calendar automatically for the weeks ahead.
+export async function createRepeating(input: {
+  title: string;
+  notes?: string;
+  nodeId?: string | null;
+  sectorId?: string | null;
+  date: string;
+  start: number;
+  end: number;
+  days: number[];
+}): Promise<ActionResult<{ pageId: string; placed: number }>> {
+  if (!(await hasSession())) return err(SIGNED_OUT);
+  const times = blockTimes(input.date, input.start, input.end);
+  if (typeof times === 'string') return err(times);
+  const days = [...new Set(input.days.map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))].sort();
+  if (!days.length) return err('Pick the days it repeats on.');
+  const minutes = input.end - input.start;
+  if (minutes < 5 || minutes > 600) return err('A repeating block is 5 minutes to 10 hours.');
+
+  let title = titleCase(cleanText(input.title ?? '', 300));
+  let pageId: string | null = null;
+  let parentId: string | null = null;
+  let sectorId = input.sectorId && isId(input.sectorId) ? input.sectorId : null;
+
+  if (input.nodeId && isId(input.nodeId)) {
+    const { data: n } = await db().from('align_nodes').select('id, type, title, archived, sector_id').eq('id', input.nodeId).maybeSingle();
+    if (!n || n.archived) return err('That page no longer exists.');
+    const { data: h } = await db().from('align_habits').select('id').eq('node_id', n.id).maybeSingle();
+    // Linked to a commitment, or to anything already a habit: that page repeats.
+    if (h || n.type === 'commitment' || n.type === 'action' || n.type === 'task') pageId = n.id as string;
+    // Linked to a goal: the repeating routine is created under it.
+    else {
+      parentId = n.id as string;
+      sectorId = (n.sector_id as string | null) ?? sectorId;
+    }
+    if (!title) title = titleCase(n.title as string);
+  }
+  if (!title) return err('Give it a title.');
+
+  if (!pageId) {
+    if (!parentId && !sectorId) {
+      const guess = await guessSector(title, input.notes ?? '', { allowAi: true }).catch(() => null);
+      if (guess && guess.confidence !== 'low') sectorId = guess.sectorId;
+    }
+    if (!parentId && !sectorId) return err('Pick a sector or link it to a goal, so the routine has a home.');
+    // Setting the same routine up twice updates the one that exists.
+    {
+      let q = db().from('align_nodes').select('id, title').eq('type', 'commitment').eq('archived', false).neq('status', 'abandoned').limit(200);
+      q = parentId ? q.eq('parent_id', parentId) : q.is('parent_id', null).eq('sector_id', sectorId!);
+      const { data: same } = await q;
+      const hit = ((same ?? []) as { id: string; title: string }[]).find((x) => x.title.trim().toLowerCase() === title.toLowerCase());
+      if (hit) pageId = hit.id;
+    }
+  }
+
+  if (!pageId) {
+    const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const when = days.length === 7 ? 'Every day' : days.join(',') === '1,2,3,4,5' ? 'Weekdays' : days.join(',') === '1,2,3,4,5,6' ? 'Monday to Saturday' : days.map((d) => DOW[d - 1]).join(', ');
+    const made = await createNode({ type: 'commitment', title, parentId, sectorId: parentId ? null : sectorId });
+    if (!made.ok || !made.data) return err(made.ok ? 'Could not create the routine.' : made.error);
+    pageId = made.data.id;
+    await db()
+      .from('align_nodes')
+      .update({ cadence: `${when}, ${clock(input.start)} to ${clock(input.end)}`, body: cleanBody(input.notes ?? '', 20000), effort_minutes: minutes })
+      .eq('id', pageId);
+  }
+
+  const habit = await setHabit(pageId, {
+    schedule: days.length === 7 ? 'daily' : 'days',
+    days,
+    minutes,
+    window_start: input.start,
+    window_end: input.end,
+    auto_place: false,
+  });
+  if (!habit.ok) return err(habit.error);
+  // It starts on the day picked, then keeps itself on the calendar.
+  await db().from('align_habits').update({ started_on: input.date, auto_place: true, auto_skip: [] }).eq('node_id', pageId);
+  // Fill the calendar from the chosen first day.
+  let placed = 0;
+  try {
+    placed = await autoPlaceHabits(input.date, addDaysISO(todayISO(), 13));
+  } catch {
+    // The next calendar load fills it in.
+  }
+  refresh();
+  return { ok: true, data: { pageId, placed } };
 }
 
 // ---------------------------------------------------------------------------
@@ -876,6 +976,8 @@ export async function setHabit(nodeId: string, config: HabitConfig): Promise<Act
   if (error || !data) return err(dbError(error, 'Could not save the habit. Try again.'));
   // A habit is ongoing, so it is something to do rather than something to break down.
   await db().from('align_nodes').update({ actionable: true, brain_state: 'actionable' }).eq('id', nodeId).eq('actionable', false);
+  // Kept on the calendar: fill the next two weeks straight away.
+  if (row.auto_place === true) await autoPlaceHabits(todayISO(), addDaysISO(todayISO(), 13)).catch(() => 0);
   refresh();
   return { ok: true, data: { id: data.id as string } };
 }

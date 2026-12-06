@@ -4,7 +4,7 @@ import { isId, cleanBody, cleanLink, cleanText, slugify } from '@/lib/ids';
 import { isISODate, todayISO, addDaysISO, titleCase } from '@/lib/format';
 import { NODE_KINDS, PERIOD_TYPES } from '@/lib/kinds';
 import { hhmm, parseClock, TZ, utcToZoned, zonedToUtc } from '@/lib/tz';
-import { getHabits, getMeasures, placeHabitSessions, type HabitRow, type MeasureRow } from '@/lib/progress';
+import { autoPlaceHabits, getHabits, getMeasures, placeHabitSessions, rememberRemovedSession, type HabitRow, type MeasureRow } from '@/lib/progress';
 import { scheduleLabel } from '@/lib/habits';
 import { guessSector } from '@/lib/classify';
 import { CURVE_LABEL, MODEL_STATUS_LABEL } from '@/lib/habits';
@@ -1461,6 +1461,7 @@ async function updateBlockTool(a: Args, ctx: Ctx) {
   if ((row.node_id === null || (row.node_id === undefined && !b.node_id)) && !(row.title ?? b.title)) throw new ToolError('A block without a page needs a title.');
   const since = new Date().toISOString();
   const { data, error } = await db().from('align_blocks').update(row).eq('id', b.id).select(BLOCK_SELECT).single();
+  if (!error && data && utcToZoned((data as BlockRow).start_at).date !== utcToZoned(b.start_at).date) await rememberRemovedSession(b.node_id, utcToZoned(b.start_at).date);
   if (error || !data) throw new ToolError('Could not save the block.');
   await tagVia(since);
   const [out] = await blocksBetween(utcToZoned((data as BlockRow).start_at).date, utcToZoned((data as BlockRow).start_at).date).then((r) => r.filter((x) => x.id === b.id));
@@ -1470,9 +1471,11 @@ async function updateBlockTool(a: Args, ctx: Ctx) {
 async function deleteBlockTool(a: Args) {
   if (!isId(a.id)) throw new ToolError('A valid block id is required.');
   const since = new Date().toISOString();
-  const { data, error } = await db().from('align_blocks').delete().eq('id', a.id).select('id');
+  const { data, error } = await db().from('align_blocks').delete().eq('id', a.id).select('id, node_id, start_at');
   if (error) throw new ToolError('Could not remove it.');
   if (!data?.length) throw new ToolError(`No block with id ${String(a.id)}.`);
+  // A repeating session removed from a day stays removed from that day.
+  await rememberRemovedSession(data[0].node_id as string | null, utcToZoned(data[0].start_at as string).date);
   await tagVia(since);
   return { removed: a.id };
 }
@@ -1584,6 +1587,8 @@ async function setHabitTool(a: Args, ctx: Ctx) {
     );
   if (error) throw new ToolError('Could not save the habit.');
   await db().from('align_nodes').update({ actionable: true, brain_state: 'actionable' }).eq('id', n.id);
+  // Kept on the calendar: its sessions fill the next two weeks now and keep filling as weeks come.
+  if (a.place_on_calendar === true) await autoPlaceHabits(todayISO(), addDaysISO(todayISO(), 13)).catch(() => 0);
   await tagVia(since);
   const [h] = (await getHabits()).filter((x) => x.node_id === n.id);
   return { habit: h ? habitOut(h, ctx) : { page_id: n.id } };
@@ -2130,7 +2135,7 @@ export const TOOLS: {
     name: 'set_habit',
     title: 'Make a page a habit',
     description:
-      'Turn a page (usually a weekly commitment) into a habit with a schedule, or change its schedule: "daily", "days" with days like ["mon","wed","fri"], or "per_week" with times_per_week. Optional minutes per session, a time window (earliest, latest_end as HH:MM), place_on_calendar, paused.',
+      'Turn a page (usually a weekly commitment) into a habit with a schedule, or change its schedule: "daily", "days" with days like ["mon","wed","fri"], or "per_week" with times_per_week. Optional minutes per session, a time window (earliest, latest_end as HH:MM), place_on_calendar, paused. With place_on_calendar the habit keeps itself on the calendar for the weeks ahead (no need to call place_habits); for a fixed-time routine like the gym Monday to Saturday 6:30 to 8:30, set the window to exactly that time and minutes to its length. A session Gibson deletes stays gone for that day.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -32,6 +32,10 @@ export interface Draft {
   sectorId: string | null;
   // True while the sector is a guess from the words, so it keeps following them.
   sectorAuto?: boolean;
+  // Days it repeats on, 1 Monday to 7 Sunday. Empty or missing: just this once.
+  repeat?: number[];
+  // Set when this block is one session of a repeating routine: how it repeats.
+  routine?: string | null;
 }
 
 // Splits blocks into per-day pieces for the visible days.

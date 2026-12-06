@@ -138,10 +138,12 @@ export default function HabitPanel({ nodeId, habit, cadence, today, archived }: 
       </div>
       <div className="hp-switches">
         <label className="hp-switch">
-          <button type="button" className="switch" role="switch" aria-checked={f.auto_place} onClick={() => set({ auto_place: !f.auto_place })} aria-label="Place on the calendar" />
+          <button type="button" className="switch" role="switch" aria-checked={f.auto_place} onClick={() => set({ auto_place: !f.auto_place })} aria-label="Keep it on the calendar" />
           <span>
-            <b>Place on the calendar</b>
-            <span className="dim">Each week, its sessions go into free time inside the window.</span>
+            <b>Keep It On The Calendar</b>
+            <span className="dim">
+              Its sessions fill the calendar on their own for the weeks ahead, inside the time window. For a set time, like 6:30 to 8:30 AM, make the window exactly that. Delete one day and only that day goes.
+            </span>
           </span>
         </label>
         {habit && (

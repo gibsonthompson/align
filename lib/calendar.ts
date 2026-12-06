@@ -4,7 +4,10 @@ import { requireSession } from '@/lib/auth';
 import { addDaysISO, isISODate, mondayOf, todayISO } from '@/lib/format';
 import { zonedToUtc } from '@/lib/tz';
 import { getSectors } from '@/lib/data';
-import type { AlignNode, Block, Sector } from '@/lib/types';
+import { autoPlaceHabits } from '@/lib/progress';
+import type { AlignNode, Block, Habit, Sector } from '@/lib/types';
+import { scheduleLabel } from '@/lib/habits';
+import { clock } from '@/lib/tz';
 
 export type CalendarView = 'day' | 'week' | 'month';
 
@@ -55,8 +58,18 @@ export async function loadBlocks(from: string, to: string): Promise<Block[]> {
   const blocks = (data ?? []) as Block[];
   const ids = [...new Set(blocks.map((b) => b.node_id).filter(Boolean))] as string[];
   if (ids.length) {
-    const { data: nodes } = await db().from('align_nodes').select('id, title, type, status, effort_minutes, done_criteria').in('id', ids);
-    const map = new Map(((nodes ?? []) as NonNullable<Block['node']>[]).map((n) => [n.id, n]));
+    const [{ data: nodes }, { data: habits }] = await Promise.all([
+      db().from('align_nodes').select('id, title, type, status, effort_minutes, done_criteria').in('id', ids),
+      db().from('align_habits').select('node_id, schedule, days, per_week, minutes, window_start, window_end, auto_place').in('node_id', ids),
+    ]);
+    // Sessions of a repeating routine say so, so the editor shows the routine instead of offering to repeat it again.
+    const routine = new Map(
+      ((habits ?? []) as (Pick<Habit, 'node_id' | 'schedule' | 'days' | 'per_week' | 'minutes' | 'window_start' | 'window_end' | 'auto_place'>)[]).map((h) => [
+        h.node_id,
+        `${routineLabel(h)}${h.auto_place ? ', kept on the calendar' : ''}`,
+      ]),
+    );
+    const map = new Map(((nodes ?? []) as NonNullable<Block['node']>[]).map((n) => [n.id, { ...n, routine: routine.get(n.id) ?? null }]));
     for (const b of blocks) b.node = b.node_id ? (map.get(b.node_id) ?? null) : null;
   }
   return blocks;
@@ -77,6 +90,12 @@ export async function getCalendar(viewParam: unknown, dateParam: unknown): Promi
   const anchor = isISODate(dateParam) ? dateParam : today;
   const { from, to } = rangeFor(view, anchor);
   const nowIso = new Date().toISOString();
+  // Repeating habits fill themselves in before the calendar is read.
+  try {
+    await autoPlaceHabits(from, to);
+  } catch {
+    // The calendar still loads; the next load tries again.
+  }
 
   const [blocks, due, events, periods, ready, upcoming, sectors] = await Promise.all([
     loadBlocks(from, to),
@@ -146,3 +165,22 @@ export async function getNodeBlocks(nodeId: string): Promise<Block[]> {
   return (data ?? []) as Block[];
 }
 
+
+// "Monday To Saturday, 6:30 AM to 8:30 AM" rather than "Mon, Tue, Wed, ..., 120 min".
+const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function routineLabel(h: Pick<Habit, 'schedule' | 'days' | 'per_week' | 'minutes' | 'window_start' | 'window_end'>): string {
+  const d = [...(h.days ?? [])].sort();
+  const run = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1] + 1);
+  const when =
+    h.schedule === 'daily' || d.length === 7
+      ? 'Every day'
+      : h.schedule === 'days'
+        ? run
+          ? `${DAY_FULL[d[0] - 1]} To ${DAY_FULL[d[d.length - 1] - 1]}`
+          : d.map((x) => DAY_FULL[x - 1]).join(', ')
+        : scheduleLabel(h);
+  const fixed = h.window_start !== null && h.window_end !== null && h.minutes !== null && h.window_end - h.window_start === h.minutes;
+  if (fixed) return `${when}, ${clock(h.window_start!)} to ${clock(h.window_end!)}`;
+  if (h.window_start !== null && h.window_end !== null) return `${when}${h.minutes ? `, ${h.minutes} minutes` : ''} between ${clock(h.window_start)} and ${clock(h.window_end)}`;
+  return h.schedule === 'per_week' ? scheduleLabel(h) : `${when}${h.minutes ? `, ${h.minutes} minutes` : ''}`;
+}

@@ -6033,3 +6033,59 @@ button.heat-cell:not(:disabled):hover {
     top: auto;
   }
 }
+
+/* Repeat in the block editor */
+.bs-repeat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bs-repeat .tag {
+  height: 28px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.bs-repeat .tag[data-on='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.bs-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.bs-day {
+  height: 34px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bs-day[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.bs-routine {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.bs-routine a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

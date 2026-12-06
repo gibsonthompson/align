@@ -246,7 +246,22 @@ export default function BlockSheet({
           </span>
         </div>
 
-        {d.id && (
+        {d.routine && d.nodeId ? (
+          <div className="field">
+            <span className="field-label">Repeats</span>
+            <span className="bs-routine">
+              {d.routine}.{' '}
+              <Link href={`/n/${d.nodeId}`} onClick={onClose}>
+                Change the days or time on its page
+              </Link>
+              . Changes here only affect this one.
+            </span>
+          </div>
+        ) : (
+          <RepeatPicker days={d.repeat ?? []} onChange={(repeat) => set({ repeat })} linked={d.nodeTitle ?? null} />
+        )}
+
+        {d.id && !(d.repeat?.length) && (
           <div className="field">
             <span className="field-label">Status</span>
             <div className="segmented">
@@ -287,7 +302,7 @@ export default function BlockSheet({
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={saving}>
-              {saving && <Loader2 size={14} className="spin" />} {d.id ? 'Save' : 'Add To Calendar'}
+              {saving && <Loader2 size={14} className="spin" />} {d.repeat?.length ? 'Save And Repeat' : d.id ? 'Save' : 'Add To Calendar'}
             </button>
           </div>
         </div>
@@ -355,6 +370,52 @@ function PagePicker({ onPick, onCancel }: { onPick: (o: ObjectRef) => void; onCa
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const PRESETS: { label: string; days: number[] }[] = [
+  { label: 'Just Once', days: [] },
+  { label: 'Every Day', days: [1, 2, 3, 4, 5, 6, 7] },
+  { label: 'Weekdays', days: [1, 2, 3, 4, 5] },
+  { label: 'Mon To Sat', days: [1, 2, 3, 4, 5, 6] },
+];
+
+// Whether a block happens once or every week on chosen days. A repeating block
+// becomes a routine page with a habit that keeps itself on the calendar.
+function RepeatPicker({ days, onChange, linked }: { days: number[]; onChange: (d: number[]) => void; linked: string | null }) {
+  const key = [...days].sort().join(',');
+  const preset = PRESETS.find((p) => p.days.join(',') === key);
+  const toggle = (n: number) => onChange(days.includes(n) ? days.filter((x) => x !== n) : [...days, n].sort());
+  return (
+    <div className="field">
+      <span className="field-label">Repeats</span>
+      <div className="bs-repeat">
+        {PRESETS.map((p) => (
+          <button key={p.label} type="button" className="tag" data-on={preset?.label === p.label} onClick={() => onChange(p.days)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {days.length > 0 && (
+        <>
+          <div className="bs-days" role="group" aria-label="Days it repeats on">
+            {DAY_LETTERS.map((l, i) => (
+              <button key={i} type="button" className="bs-day" aria-pressed={days.includes(i + 1)} aria-label={DAY_NAMES[i]} onClick={() => toggle(i + 1)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <span className="dim" style={{ fontSize: 12, lineHeight: 1.5 }}>
+            {linked
+              ? `Becomes a weekly routine under "${linked}", tracked as a habit and kept on your calendar automatically.`
+              : 'Becomes a weekly routine in its sector, tracked as a habit and kept on your calendar automatically. Link it to a goal to put it under that goal.'}{' '}
+            Delete one day and only that day goes.
+          </span>
+        </>
+      )}
     </div>
   );
 }

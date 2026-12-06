@@ -29,7 +29,7 @@ export const AREA_RULES: Record<string, string[]> = {
   finance: ['bank', 'finances', 'financial'],
 
   // Physical Health & Fitness
-  'health-strength': ['gym', 'lift', 'lifting', 'weights', 'workout', 'work out', 'bench', 'squat*', 'deadlift*', 'push day', 'pull day', 'leg day', 'upper body', 'lower body', 'strength', 'pushups', 'pull-ups', 'pullups'],
+  'health-strength': ['gym', 'lift', 'lifting', 'weights', 'workout', 'work out', 'bench', 'squat*', 'deadlift*', 'push day', 'pull day', 'leg day', 'upper body', 'lower body', 'strength', 'pushups', 'pull-ups', 'pullups', 'lifetime', 'life time', 'lifetime fitness', 'la fitness', 'planet fitness', 'anytime fitness', 'gold\'s gym', 'golds gym', 'crunch', 'equinox', 'orangetheory', 'orange theory', 'crossfit', 'ymca', 'f45', 'workout session', 'training session'],
   'health-cardio': ['run', 'runs', 'running', 'jog', 'jogging', 'long run', 'easy run', 'tempo run', 'intervals', 'strides', 'cardio', 'bike', 'cycling', 'swim', 'swimming', 'row', 'rowing', 'half marathon', 'marathon', '5k', '10k', 'treadmill', 'zone 2'],
   'health-sports-performance': ['training', 'mobility', 'agility', 'speed work', 'sport training'],
   'health-nutrition': ['meal prep', 'meal', 'meals', 'cook', 'cooking', 'protein', 'nutrition', 'diet', 'macros', 'calories', 'dinner prep', 'grocery', 'groceries', 'smoothie', 'supplements'],

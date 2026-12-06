@@ -273,7 +273,7 @@ export interface Block {
   status: BlockStatus;
   source: 'align' | 'chatgpt' | 'google';
   // From the linked page, when there is one.
-  node?: { id: string; title: string; type: NodeType; status: NodeStatus; effort_minutes: number | null; done_criteria: string } | null;
+  node?: { id: string; title: string; type: NodeType; status: NodeStatus; effort_minutes: number | null; done_criteria: string; routine?: string | null } | null;
 }
 
 // A page with a schedule that gets a check-in each day it happens.
@@ -289,6 +289,7 @@ export interface Habit {
   window_start: number | null;
   window_end: number | null;
   auto_place: boolean;
+  auto_skip?: string[];
   paused: boolean;
   started_on: string;
 }

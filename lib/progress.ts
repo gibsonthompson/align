@@ -5,7 +5,7 @@ import { utcToZoned, zonedToUtc } from '@/lib/tz';
 import { habitStat, measureModel, measureStat, plannedDays, type HabitStat, type MeasureModel, type MeasureStat } from '@/lib/habits';
 import type { Habit, HabitLog, Measure, MeasureLog, NodeStatus, NodeType } from '@/lib/types';
 
-export const HABIT_COLS = 'id, node_id, schedule, days, per_week, minutes, window_start, window_end, auto_place, paused, started_on';
+export const HABIT_COLS = 'id, node_id, schedule, days, per_week, minutes, window_start, window_end, auto_place, auto_skip, paused, started_on';
 export const MEASURE_COLS =
   'id, node_id, sector_id, name, unit, kind, direction, period, start_value, target_value, target_date, archived, sort, created_at, baseline_date, curve, assumptions, scenarios, method';
 
@@ -119,22 +119,24 @@ export async function placeHabitSessions(weekAnchor: string, onlyHabitIds?: stri
   const busy = new Map<string, [number, number][]>();
   const bookedFor = new Map<string, Set<string>>();
   for (const b of (blocks ?? []) as { node_id: string | null; start_at: string; end_at: string; status: string }[]) {
-    if (b.status === 'skipped') continue;
     const a = utcToZoned(b.start_at);
+    // A skipped session still counts as that day's session, so it is not placed again.
+    if (b.node_id) bookedFor.set(b.node_id, new Set([...(bookedFor.get(b.node_id) ?? []), a.date]));
+    if (b.status === 'skipped') continue;
     const z = utcToZoned(b.end_at);
     for (let d = a.date; d <= z.date; d = addDaysISO(d, 1)) {
       const s = d === a.date ? a.minutes : 0;
       const e = d === z.date ? z.minutes : 1440;
       if (e > s) busy.set(d, [...(busy.get(d) ?? []), [s, e]]);
     }
-    if (b.node_id) bookedFor.set(b.node_id, new Set([...(bookedFor.get(b.node_id) ?? []), a.date]));
   }
 
   const nowMin = utcToZoned(Date.now()).minutes;
   const inserts: { habit: HabitRow; date: string; s: number; e: number }[] = [];
   for (const h of habits) {
     const len = h.minutes ?? 30;
-    const done = new Set(h.logs.filter((l) => l.status === 'done' || l.status === 'skipped').map((l) => l.day));
+    // Days already checked in, plus days he removed a session from: leave them alone.
+    const done = new Set([...h.logs.filter((l) => l.status === 'done' || l.status === 'skipped').map((l) => l.day), ...(h.auto_skip ?? [])]);
     const booked = bookedFor.get(h.node_id) ?? new Set<string>();
     const days = plannedDays(h, weekStart, today, done, booked);
     if (!days.length) {
@@ -143,11 +145,22 @@ export async function placeHabitSessions(weekAnchor: string, onlyHabitIds?: stri
     }
     const winStart = h.window_start ?? 5 * 60;
     const winEnd = h.window_end ?? 23 * 60;
+    // A set time (the window is exactly one session, like 6:30 to 8:30) always
+    // goes at that time; anything else there shows beside it. A wider window
+    // looks for free time inside it.
+    const fixed = h.window_start !== null && h.window_end !== null && winEnd - winStart === len;
     for (const d of days) {
       const taken = busy.get(d) ?? [];
       const from = Math.max(winStart, d === today ? Math.ceil((nowMin + 10) / 15) * 15 : 0);
       let slot: number | null = null;
-      for (let m = from; m + len <= winEnd; m += 15) {
+      if (fixed) {
+        if (from <= winStart) slot = winStart;
+        else {
+          out.skipped.push({ habit: h.node.title, reason: `Its time on ${d} has already passed.` });
+          continue;
+        }
+      }
+      for (let m = from; slot === null && m + len <= winEnd; m += 15) {
         if (!taken.some(([s, e]) => m < e && m + len > s)) {
           slot = m;
           break;
@@ -169,4 +182,40 @@ export async function placeHabitSessions(weekAnchor: string, onlyHabitIds?: stri
   if (error) throw new Error('Could not place the habit sessions.');
   ((data ?? []) as { id: string }[]).forEach((row, i) => out.placed.push({ habit: inserts[i].habit.node.title, date: inserts[i].date, start: inserts[i].s, end: inserts[i].e, blockId: row.id }));
   return out;
+}
+
+// Habits set to stay on the calendar get their sessions placed automatically,
+// for whatever stretch is being looked at, up to eight weeks ahead. Days he
+// removed a session from stay empty. Safe to call on every load: it only adds
+// what is missing.
+export const AUTO_PLACE_WEEKS = 8;
+
+export async function autoPlaceHabits(from: string, to: string): Promise<number> {
+  const today = todayISO();
+  const start = from < today ? today : from;
+  const horizon = addDaysISO(today, AUTO_PLACE_WEEKS * 7 - 1);
+  const end = to > horizon ? horizon : to;
+  if (start > end) return 0;
+  const { data } = await db().from('align_habits').select('id').eq('auto_place', true).eq('paused', false).limit(200);
+  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+  if (!ids.length) return 0;
+  let placed = 0;
+  for (let w = mondayOf(start); w <= end; w = addDaysISO(w, 7)) {
+    const res = await placeHabitSessions(w, ids);
+    placed += res.placed.length;
+  }
+  return placed;
+}
+
+// Removing or moving an auto-placed session off a day keeps that day empty.
+export async function rememberRemovedSession(nodeId: string | null, day: string) {
+  if (!nodeId) return;
+  const { data } = await db().from('align_habits').select('id, auto_place, auto_skip').eq('node_id', nodeId).maybeSingle();
+  if (!data?.auto_place) return;
+  const skip = new Set<string>((data.auto_skip as string[] | null) ?? []);
+  if (skip.has(day)) return;
+  // Keep the list short: only today and later matter.
+  const today = todayISO();
+  const next = [...skip, day].filter((d) => d >= today).sort().slice(-400);
+  await db().from('align_habits').update({ auto_skip: next }).eq('id', data.id);
 }
