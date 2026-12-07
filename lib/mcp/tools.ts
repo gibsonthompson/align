@@ -9,6 +9,7 @@ import { scheduleLabel } from '@/lib/habits';
 import { guessSector } from '@/lib/classify';
 import { CURVE_LABEL, MODEL_STATUS_LABEL } from '@/lib/habits';
 import { planHealth } from '@/lib/capacity';
+import { getSesh, matchSesh, needleMovers, notesWithSesh, openSessionNotes } from '@/lib/sesh';
 import { reviewEvidence, reviewsDue } from '@/lib/review';
 import {
   FACT_KIND_VALUES,
@@ -1347,6 +1348,29 @@ function blockSpan(b: BlockInput, label: string): { date: string; s: number; e: 
   return { date: b.date as string, s, e };
 }
 
+// SESH, his work app, read only: the needle-moving tasks, open session notes,
+// projects with their links, and businesses. Not every task: most are old ideas.
+async function getSeshTool(a: Args) {
+  const q = typeof a.query === 'string' ? a.query.trim() : '';
+  if (q) {
+    const m = await matchSesh(q);
+    return { query: q, ...m, note: 'SESH is read only from Align. Matches are by words in the query.' };
+  }
+  const [s, goals] = await Promise.all([
+    getSesh(),
+    db().from('align_nodes').select('title').eq('archived', false).eq('status', 'active').in('type', ['milestone', 'objective', 'micro_goal', 'project', 'commitment']).limit(60),
+  ]);
+  const movers = needleMovers(s, ((goals.data ?? []) as { title: string }[]).map((g) => g.title), todayISO(), 20);
+  return {
+    needle_movers: movers.map((t) => ({ task: t.text, why: t.why, ...(t.business ? { business: t.business } : {}), ...(t.date ? { date: t.date } : {}), ...(t.priority ? { priority: ['none', 'low', 'medium', 'high'][t.priority] } : {}) })),
+    session_notes: openSessionNotes(s, 20).map((n) => n.text),
+    projects: s.projects,
+    businesses: s.businesses,
+    left_out: `${s.tasks.length - movers.length} other open SESH tasks are low priority, old, or just ideas. Pass query to look one up by name.`,
+    note: 'SESH is Gibson\'s work app. Read only from Align. Use it for context on his businesses and work: describe calendar blocks with it, and avoid creating Align pages that duplicate a SESH task unless he asks.',
+  };
+}
+
 async function scheduleBlocks(a: Args, ctx: Ctx) {
   const list = a.blocks as BlockInput[];
   if (!Array.isArray(list) || !list.length) throw new ToolError('blocks must be a non-empty list.');
@@ -1401,6 +1425,8 @@ async function scheduleBlocks(a: Args, ctx: Ctx) {
       }
     }
   }
+  // Standalone blocks with no notes are described from SESH when they match something there.
+  for (const r of rows) if (!r.node_id && !r.notes) r.notes = await notesWithSesh(r.title, '');
   // Double-booking check, against the calendar and within this batch.
   if (a.allow_overlap !== true) {
     const dates = rows.map((r) => r.span.date).sort();
@@ -2038,6 +2064,15 @@ export const TOOLS: {
     run: searchPages,
   },
   {
+    name: 'get_sesh',
+    title: 'Read SESH',
+    description:
+      "Read Gibson's work app SESH (read only): the tasks that actually move things forward (high and medium priority, pinned, due soon, or tied to an Align goal, not his whole backlog of ideas), his open session notes, his projects with descriptions and links, and his businesses. Pass query to look up anything in SESH by name. Use it to understand his work and to describe calendar blocks; blocks scheduled without notes are described from SESH automatically.",
+    inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+    annotations: READ,
+    run: getSeshTool,
+  },
+  {
     name: 'get_due',
     title: 'What is due',
     description: 'Overdue pages, pages due in the next N days (default 14), actions that are ready to do, active 90-day objectives and upcoming events.',
@@ -2511,5 +2546,7 @@ Profile and privacy. Save durable facts with save_facts, with the right kind (fa
 Integrity. Never silently overwrite a goal, duplicate a commitment, or schedule a substantial obligation without his approval; say what you are about to write and why. Archive instead of deleting; completed work and past decisions stay on record. After writing, share the page links so he can open them in Align.
 
 Groceries. get_groceries has his grocery spending, how long a trip of food lasts and what he buys. Use it for food budgets, meal plans and nutrition. When he sends a receipt photo, read it and save it with log_grocery_trip; when he says the food ran out, use mark_food_ran_out.
+
+SESH. get_sesh reads his work app SESH (needle-moving tasks, open session notes, projects with links, businesses), read only. Use it for context on his work, and before turning a work item into an Align page, check whether SESH already tracks it.
 
 Style for anything written into Align: plain and specific, sentence case titles, no em dashes, never the words "tackle" or "tackling".`;

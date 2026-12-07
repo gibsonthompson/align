@@ -6,6 +6,7 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { hasSession } from '@/lib/auth';
+import { notesWithSesh } from '@/lib/sesh';
 import { missingEnvNames } from '@/lib/env';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { cleanBody, cleanLink, cleanText, isId, slugify } from '@/lib/ids';
@@ -747,9 +748,11 @@ export async function createBlock(input: {
       sectorAuto = true;
     }
   }
+  // A standalone block with no notes gets described from SESH when it matches something there.
+  const notes = nodeId ? input.notes ?? '' : await notesWithSesh(title, input.notes);
   const { data, error } = await db()
     .from('align_blocks')
-    .insert({ node_id: nodeId, sector_id: sectorId, sector_auto: sectorAuto, title, notes: cleanBody(input.notes ?? '', 5000), status, ...times })
+    .insert({ node_id: nodeId, sector_id: sectorId, sector_auto: sectorAuto, title, notes: cleanBody(notes, 5000), status, ...times })
     .select(BLOCK_COLS)
     .single();
   if (error || !data) return err(dbError(error, 'Could not add it to the calendar. Try again.'));
@@ -906,7 +909,7 @@ export async function createRepeating(input: {
     pageId = made.data.id;
     await db()
       .from('align_nodes')
-      .update({ cadence: `${when}, ${clock(input.start)} to ${clock(input.end)}${until ? `, until ${shortDate(until)}` : ''}`, body: cleanBody(input.notes ?? '', 20000), effort_minutes: minutes })
+      .update({ cadence: `${when}, ${clock(input.start)} to ${clock(input.end)}${until ? `, until ${shortDate(until)}` : ''}`, body: cleanBody(await notesWithSesh(title, input.notes), 20000), effort_minutes: minutes })
       .eq('id', pageId);
   }
 
