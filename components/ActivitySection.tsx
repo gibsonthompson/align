@@ -166,9 +166,9 @@ export default function ActivitySection({ rows }: { rows: Row[] }) {
                 <span className={`pip${tone === 'strong' ? ' strong' : tone === 'good' ? ' good' : ''}`} aria-hidden />
                 <span className="what">
                   {text}
-                  {r.via === 'chatgpt' && (
+                  {(r.via === 'chatgpt' || r.via === 'clyde') && (
                     <span className="tag" style={{ marginLeft: 6, verticalAlign: 1 }}>
-                      via ChatGPT
+                      via {r.via === 'clyde' ? 'Clyde' : 'ChatGPT'}
                     </span>
                   )}
                 </span>

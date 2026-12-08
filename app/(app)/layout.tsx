@@ -5,6 +5,7 @@ import Sidebar from '@/components/Sidebar';
 import TabBar from '@/components/TabBar';
 import QuickSwitcher from '@/components/QuickSwitcher';
 import RefreshOnFocus from '@/components/RefreshOnFocus';
+import VoiceButton from '@/components/voice/VoiceButton';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
@@ -17,6 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TabBar />
       <QuickSwitcher sectors={sectorLookup(side.sectors)} />
       <RefreshOnFocus />
+      <VoiceButton />
     </div>
   );
 }
