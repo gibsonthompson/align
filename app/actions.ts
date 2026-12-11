@@ -14,7 +14,7 @@ import { addDaysISO, isISODate, shortDate, titleCase, todayISO } from '@/lib/for
 import { autoPlaceHabits, clearSessionsAfter, placeHabitSessions, rememberRemovedSession, type PlaceResult } from '@/lib/progress';
 import { guessSector, type SectorGuess } from '@/lib/classify';
 import { clock, utcToZoned, zonedToUtc } from '@/lib/tz';
-import { BLOCK_COLS } from '@/lib/calendar';
+import { BLOCK_COLS, routineLabel } from '@/lib/calendar';
 import { NODE_KINDS, PERIOD_TYPES, SECTOR_ICON_NAMES } from '@/lib/kinds';
 import type { ActionResult, AlignNode, Block, BlockStatus, HabitSchedule, BrainMessage, BrainProposal, BrainReply, NodeStatus, NodeType, ObjectRef, ObjectType, Relation, Sector } from '@/lib/types';
 import { BrainError, brainModel, nextTypes, runBrain, type BrainTarget } from '@/lib/brain';
@@ -1001,6 +1001,49 @@ export async function removeHabit(nodeId: string): Promise<ActionResult> {
   if (!isId(nodeId)) return err('That page no longer exists.');
   const { error } = await db().from('align_habits').delete().eq('node_id', nodeId);
   if (error) return err(dbError(error, 'Could not remove the habit. Try again.'));
+  refresh();
+  return { ok: true };
+}
+
+// The Cadence property as real time blocks: the days, a start and end time,
+// and when it stops. Saved as the page's habit, kept on the calendar, with the
+// cadence text written from it. A change replaces the planned sessions still
+// ahead so the old times never linger next to the new ones.
+export async function setTimeBlocks(
+  nodeId: string,
+  input: { days: number[]; start: number; end: number; until: string | null },
+): Promise<ActionResult<{ cadence: string }>> {
+  if (!(await hasSession())) return err(SIGNED_OUT);
+  if (!isId(nodeId)) return err('That page no longer exists.');
+  const days = [...new Set((input.days ?? []).map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))].sort();
+  if (!days.length) return err('Pick at least one day.');
+  const start = Math.round(Number(input.start));
+  const end = Math.round(Number(input.end));
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > 1440 || end <= start) return err('The block has to end after it starts.');
+  const minutes = end - start;
+  if (minutes < 5 || minutes > 600) return err('A block is 5 minutes to 10 hours.');
+  const until = input.until || null;
+  if (until && (!isISODate(until) || until < todayISO())) return err('The last day cannot be in the past.');
+
+  // Planned sessions still ahead go; done and skipped ones stay on record.
+  await db().from('align_blocks').delete().eq('node_id', nodeId).eq('status', 'planned').gte('start_at', new Date().toISOString());
+  const schedule = days.length === 7 ? 'daily' : 'days';
+  const res = await setHabit(nodeId, { schedule, days, per_week: null, minutes, window_start: start, window_end: end, auto_place: true, paused: false, ends_on: until });
+  if (!res.ok) return res;
+  const cadence = `${routineLabel({ schedule, days, per_week: null, minutes, window_start: start, window_end: end })}${until ? `, until ${shortDate(until)}` : ''}`;
+  await db().from('align_nodes').update({ cadence }).eq('id', nodeId);
+  refresh();
+  return { ok: true, data: { cadence } };
+}
+
+// Takes the time blocks off the calendar: the planned sessions still ahead go
+// and nothing new is placed. The habit and its check-ins stay.
+export async function clearTimeBlocks(nodeId: string): Promise<ActionResult> {
+  if (!(await hasSession())) return err(SIGNED_OUT);
+  if (!isId(nodeId)) return err('That page no longer exists.');
+  await db().from('align_blocks').delete().eq('node_id', nodeId).eq('status', 'planned').gte('start_at', new Date().toISOString());
+  await db().from('align_habits').update({ auto_place: false, window_start: null, window_end: null }).eq('node_id', nodeId);
+  await db().from('align_nodes').update({ cadence: '' }).eq('id', nodeId);
   refresh();
   return { ok: true };
 }

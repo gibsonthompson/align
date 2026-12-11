@@ -108,7 +108,7 @@ export default async function NodePage({ params, searchParams }: { params: Promi
             <NotesSection key={`t-${node.id}`} attached={{ type: 'node', id: node.id }} notes={page.notes} />
           </div>
           <aside className="page-side">
-            <NodeProperties key={`p-${node.id}`} node={node} sector={page.sector ?? top} pinned={page.pinned} allSectors={page.allSectors} sectors={lookup} />
+            <NodeProperties key={`p-${node.id}`} node={node} sector={page.sector ?? top} pinned={page.pinned} allSectors={page.allSectors} sectors={lookup} habit={progress.habit} />
             {(SCHEDULABLE.includes(node.type) || page.blocks.length > 0) && <NodeSchedule node={node} blocks={page.blocks} />}
             <LinksSection key={`l-${node.id}`} self={{ type: 'node', id: node.id }} selfTitle={node.title} links={page.links} sectors={lookup} />
             <ActivitySection rows={page.activity} />

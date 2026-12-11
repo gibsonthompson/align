@@ -168,7 +168,7 @@ export async function getNodeBlocks(nodeId: string): Promise<Block[]> {
 
 // "Monday To Saturday, 6:30 AM to 8:30 AM" rather than "Mon, Tue, Wed, ..., 120 min".
 const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-function routineLabel(h: Pick<Habit, 'schedule' | 'days' | 'per_week' | 'minutes' | 'window_start' | 'window_end'>): string {
+export function routineLabel(h: Pick<Habit, 'schedule' | 'days' | 'per_week' | 'minutes' | 'window_start' | 'window_end'>): string {
   const d = [...(h.days ?? [])].sort();
   const run = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1] + 1);
   const when =

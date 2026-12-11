@@ -6599,3 +6599,65 @@ body.sheet-docked .voice-fab {
     font-size: 16px;
   }
 }
+
+/* Cadence as time blocks (page properties) */
+.tb-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.tb-text {
+  font-size: 13px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.tb-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent);
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tb-set:hover {
+  background: color-mix(in srgb, var(--blue) 16%, transparent);
+}
+.tb-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tb-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.tb-presets .tag {
+  justify-content: center;
+}
+.tb-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tb-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+.tb-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

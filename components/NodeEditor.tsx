@@ -10,6 +10,8 @@ import type { AlignNode, NodeStatus, NodeType, Sector } from '@/lib/types';
 import Dropdown from '@/components/Dropdown';
 import Sheet from '@/components/Sheet';
 import MoveSheet from '@/components/MoveSheet';
+import TimeBlocks from '@/components/TimeBlocks';
+import type { HabitRow } from '@/lib/progress';
 import type { SectorLookup } from '@/components/ObjectRow';
 
 type Patch = Parameters<typeof updateNode>[1];
@@ -130,18 +132,19 @@ export function NodeProperties({
   pinned,
   allSectors,
   sectors,
+  habit = null,
 }: {
   node: AlignNode;
   sector: Sector | null;
   pinned: boolean;
   allSectors: Sector[];
   sectors: SectorLookup;
+  habit?: HabitRow | null;
 }) {
   const router = useRouter();
   const { save, error } = useSave(node.id);
   const [criteria, setCriteria] = useState(node.done_criteria);
   const [effort, setEffort] = useState(node.effort_minutes ? String(node.effort_minutes) : '');
-  const [cadence, setCadence] = useState(node.cadence);
   const [location, setLocation] = useState(node.location);
   const [cost, setCost] = useState(node.cost === null ? '' : String(node.cost));
   const [link, setLink] = useState(node.link_url);
@@ -156,12 +159,11 @@ export function NodeProperties({
   useEffect(() => {
     if (!isTyping('criteria')) setCriteria(node.done_criteria);
     if (!isTyping('effort')) setEffort(node.effort_minutes ? String(node.effort_minutes) : '');
-    if (!isTyping('cadence')) setCadence(node.cadence);
     if (!isTyping('location')) setLocation(node.location);
     if (!isTyping('cost')) setCost(node.cost === null ? '' : String(node.cost));
     if (!isTyping('link')) setLink(node.link_url);
     if (hasEvent) setShowEvent(true);
-  }, [node.done_criteria, node.effort_minutes, node.cadence, node.location, node.cost, node.link_url, hasEvent]);
+  }, [node.done_criteria, node.effort_minutes, node.location, node.cost, node.link_url, hasEvent]);
   useEffect(() => setPin(pinned), [pinned]);
 
   const due = node.status !== 'done' ? dueLabel(node.due_date) : null;
@@ -286,16 +288,7 @@ export function NodeProperties({
           <div className="prop">
             <span className="prop-label">Cadence</span>
             <div className="prop-value">
-              <input
-                data-field="cadence"
-                className="prop-input"
-                value={cadence}
-                disabled={node.archived}
-                placeholder="4 times a week, 20 min"
-                aria-label="Cadence"
-                onChange={(e) => setCadence(e.target.value)}
-                onBlur={() => cadence !== node.cadence && save({ cadence })}
-              />
+              <TimeBlocks nodeId={node.id} cadence={node.cadence} habit={habit} archived={node.archived} />
             </div>
           </div>
         )}
