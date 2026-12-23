@@ -31,7 +31,7 @@ export default function BrainPanel({
   messages,
   facts,
   configured,
-  model,
+  title,
   autoRun,
 }: {
   object: { type: ObjectType; id: string };
@@ -40,7 +40,7 @@ export default function BrainPanel({
   messages: BrainMessage[];
   facts: Fact[];
   configured: boolean;
-  model: string;
+  title: string;
   autoRun?: boolean;
 }) {
   const router = useRouter();
@@ -155,81 +155,82 @@ export default function BrainPanel({
   }
 
   const state = !latest
-    ? { label: 'Not run yet', tone: '' }
+    ? { label: 'New', tone: '' }
     : reply?.actionable
       ? { label: 'Ready to do', tone: 'good' }
       : open && reply?.questions?.length
         ? { label: 'Needs your answers', tone: 'soon' }
         : open && reply?.proposals?.some((p) => p.status !== 'added' && p.status !== 'skipped')
           ? { label: 'Has suggestions', tone: '' }
-          : { label: 'Up to date', tone: '' };
+          : { label: 'Done for now', tone: '' };
 
   const openProposals = reply?.proposals?.some((p) => !p.status || p.status === 'open');
   const added = (reply?.proposals ?? []).filter((p) => p.status === 'added' && p.created_id);
-  const runLabel = object.type === 'node' && nodeType && isLeaf(nodeType) ? 'Check if this is actionable' : 'Break this down';
+  const isStep = object.type === 'node' && Boolean(nodeType && isLeaf(nodeType));
+  const runLabel = isStep ? 'Is This Clear Enough To Do?' : 'Break It Into Steps';
 
   return (
-    <section className="brain" aria-label="Brain">
-      <div className="brain-head">
-        <span className="brain-mark" aria-hidden>
-          <BrainCircuit size={14} />
-        </span>
-        <h2 className="panel-title">
-          Brain
+    <section className="brain" aria-label="Plan it with AI">
+      {latest && configured && (
+        <div className="brain-head">
           <span className={`tag ${state.tone}`}>{state.label}</span>
-        </h2>
-        <div className="panel-actions" style={{ marginLeft: 'auto' }}>
-          <span className="mono dim hide-sm" style={{ fontSize: 10.5 }}>
-            {model}
-          </span>
-          {latest && configured && (
-            <button type="button" className="btn ghost" onClick={() => run()} disabled={running}>
-              <RotateCw size={13} /> Run Again
-            </button>
-          )}
+          <button type="button" className="btn ghost" style={{ marginLeft: 'auto' }} onClick={() => run()} disabled={running}>
+            <RotateCw size={13} /> Think Again
+          </button>
         </div>
-      </div>
+      )}
 
       <div className="brain-body">
         {!configured ? (
           <EmptyState
             Icon={BrainCircuit}
-            title="Connect The Brain"
+            title="AI Is Not Connected"
             body="Add OPENAI_API_KEY in Vercel and redeploy. Optional: ALIGN_BRAIN_MODEL to pick a different model."
           />
         ) : running ? (
           <div className="brain-thinking" role="status">
             <Loader2 size={16} className="spin" />
-            Reading the whole path above this page and working out the next step. This can take up to a minute.
+            Reading everything around this and working out the next steps. Up to a minute.
           </div>
         ) : !latest ? (
-          <div>
-            <p className="brain-assess" style={{ color: 'var(--text-2)' }}>
-              The brain reads everything above this page, what is already under it and what it knows about you. If it needs a choice only you can make, it asks first. Then it proposes the next, more specific layer, with a finish line on each, until you reach something you can do today.
-            </p>
-            <button type="button" className="btn primary lg" style={{ marginTop: 14 }} onClick={() => run()}>
-              <BrainCircuit size={15} /> {runLabel}
+          <form
+            className="brain-start"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(message.trim() ? { message } : {});
+            }}
+          >
+            <textarea
+              className="textarea"
+              rows={2}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={isStep ? `Anything in the way of doing this? Leave it blank to just check it.` : `What do you want out of ${title}? Leave it blank and it asks you.`}
+              aria-label="Message to the AI"
+            />
+            <button type="submit" className="btn primary">
+              <BrainCircuit size={14} /> {runLabel}
             </button>
-          </div>
+          </form>
         ) : (
           <>
             <div>
               <p className="brain-assess">{reply?.assessment}</p>
               {!reply?.actionable && reply?.gap && (
                 <p className="brain-gap" style={{ marginTop: 8 }}>
-                  <span className="tag">Gap</span>
+                  <span className="tag">Missing</span>
                   {reply.gap}
                 </p>
               )}
               {reply?.critique?.trim() && (
                 <p className="brain-gap brain-critique" style={{ marginTop: 8 }}>
-                  <span className="tag">Challenge</span>
+                  <span className="tag">Pushback</span>
                   {reply.critique}
                 </p>
               )}
               {reply?.capacity_note?.trim() && (
                 <p className="brain-gap" style={{ marginTop: 8 }}>
-                  <span className="tag">Capacity</span>
+                  <span className="tag">Your time</span>
                   {reply.capacity_note}
                 </p>
               )}
@@ -268,7 +269,7 @@ export default function BrainPanel({
                         className="input"
                         style={{ marginTop: q.options.length ? 0 : 10 }}
                         value={a.text}
-                        placeholder={q.options.length ? 'Or in your own words' : 'Your answer'}
+                        placeholder={q.options.length ? 'Or say it your way' : 'Type your answer'}
                         aria-label={q.question}
                         onChange={(e) => setAnswers((s) => ({ ...s, [i]: { ...a, text: e.target.value } }))}
                         onKeyDown={(e) => {
@@ -292,7 +293,7 @@ export default function BrainPanel({
             {(reply?.proposals?.length ?? 0) > 0 && (openProposals || added.length > 0) && (
               <div>
                 <div className="brain-section-label">
-                  <span>{openProposals ? 'Proposed next layer' : 'Added'}</span>
+                  <span>{openProposals ? 'Suggested next steps' : 'Added'}</span>
                   {openProposals && <span>Edit anything before adding</span>}
                 </div>
                 {reply!.proposals.map((p, i) => {
@@ -310,11 +311,11 @@ export default function BrainPanel({
                 {openProposals && (
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
                     <button type="button" className="btn ghost" onClick={dismiss} disabled={accepting}>
-                      Dismiss All
+                      No Thanks
                     </button>
                     <button type="button" className="btn primary" onClick={accept} disabled={accepting}>
                       {accepting ? <Loader2 size={13} className="spin" /> : <Plus size={13} />}
-                      Add {latestDrafts.filter((d, i) => d?.on && reply!.proposals[i]?.status !== 'added').length} Pages
+                      Add {latestDrafts.filter((d, i) => d?.on && reply!.proposals[i]?.status !== 'added').length}
                     </button>
                   </div>
                 )}
@@ -342,8 +343,8 @@ export default function BrainPanel({
             className="textarea"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Tell it more, correct it, or ask for something different"
-            aria-label="Message to the brain"
+            placeholder="Too much for one week, cut it in half"
+            aria-label="Message to the AI"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -367,13 +368,13 @@ export default function BrainPanel({
             earlier.map((m) => (
               <div className="turn" key={m.id}>
                 <div className="who">
-                  <span>{m.role === 'user' ? 'You' : 'Brain'}</span>
+                  <span>{m.role === 'user' ? 'You' : 'AI'}</span>
                   <span>{timeAgo(m.created_at)}</span>
                 </div>
                 <p style={{ whiteSpace: 'pre-wrap' }}>{m.role === 'user' ? m.content : (m.data as Reply).assessment}</p>
                 {m.role === 'brain' && ((m.data as Reply).proposals?.length ?? 0) > 0 && (
                   <p className="dim" style={{ marginTop: 4, fontSize: 12 }}>
-                    Proposed: {(m.data as Reply).proposals.map((p) => `${p.title}${p.status === 'added' ? ' (added)' : ''}`).join('; ')}
+                    Suggested: {(m.data as Reply).proposals.map((p) => `${p.title}${p.status === 'added' ? ' (added)' : ''}`).join('; ')}
                   </p>
                 )}
               </div>
@@ -402,7 +403,7 @@ export default function BrainPanel({
                 router.refresh();
               }}
             >
-              <input className="input" value={newFact} onChange={(e) => setNewFact(e.target.value)} placeholder="Add something it should always know" aria-label="New fact" maxLength={500} />
+              <input className="input" value={newFact} onChange={(e) => setNewFact(e.target.value)} placeholder="I train at Lifetime in the mornings" aria-label="New fact" maxLength={500} />
               <button type="submit" className="btn" disabled={!newFact.trim()}>
                 Add
               </button>
@@ -473,9 +474,9 @@ function ProposalCard({ p, draft, editable, onChange }: { p: BrainProposal; draf
         />
         {p.body && <p className="pc-body">{p.body}</p>}
         {p.rationale && <p className="pc-body">Why it should work: {p.rationale}</p>}
-        {p.hypothesis && <p className="pc-body">Hypothesis: {p.hypothesis}</p>}
-        {p.success_criteria && <p className="pc-body">Judged by: {p.success_criteria}</p>}
-        {p.review_date && <p className="pc-body">Review on {shortDate(p.review_date)}</p>}
+        {p.hypothesis && <p className="pc-body">What we expect: {p.hypothesis}</p>}
+        {p.success_criteria && <p className="pc-body">It worked if: {p.success_criteria}</p>}
+        {p.review_date && <p className="pc-body">Look back on {shortDate(p.review_date)}</p>}
         <div className={`pc-grid${p.type === 'commitment' ? ' three' : ''}`}>
           <label className="pc-field">
             <span>Done when</span>
@@ -483,7 +484,7 @@ function ProposalCard({ p, draft, editable, onChange }: { p: BrainProposal; draf
           </label>
           {p.type === 'commitment' && (
             <label className="pc-field">
-              <span>Cadence</span>
+              <span>How often</span>
               <input className="input" value={draft.cadence} onChange={(e) => onChange({ cadence: e.target.value })} />
             </label>
           )}

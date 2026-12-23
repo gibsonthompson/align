@@ -71,7 +71,7 @@ export default function MeasureCard({ m, today, sectors, allSectors, showPage = 
 
       {confirmArchive && (
         <div className="panel-body mcard-confirm">
-          <span>Archive this measure? Its entries are kept.</span>
+          <span>Stop tracking this? What you logged is kept.</span>
           <button
             type="button"
             className="btn danger"
@@ -97,7 +97,7 @@ export default function MeasureCard({ m, today, sectors, allSectors, showPage = 
         <div className="mcard-side">
           {m.target_value !== null && (
             <div>
-              <div className="mcard-label">Target{m.target_date ? ` by ${shortDate(m.target_date)}` : ''}</div>
+              <div className="mcard-label">Goal{m.target_date ? ` by ${shortDate(m.target_date)}` : ''}</div>
               <div className="mcard-target">{fmtValue(m.target_value, m.unit)}</div>
             </div>
           )}
@@ -135,14 +135,14 @@ export default function MeasureCard({ m, today, sectors, allSectors, showPage = 
         }}
       >
         <div className="mcard-input">
-          <input className="input" inputMode="decimal" value={value} placeholder="Value" aria-label={`New ${m.name} value`} onChange={(e) => setValue(e.target.value)} />
+          <input className="input" inputMode="decimal" value={value} placeholder="Number" aria-label={`New ${m.name} value`} onChange={(e) => setValue(e.target.value)} />
           {m.unit && <span className="dim">{m.unit}</span>}
         </div>
         <input type="date" className="input" value={day} max={today} aria-label="Day" onChange={(e) => setDay(e.target.value || today)} style={{ colorScheme: 'dark' }} />
         <button type="submit" className="btn primary" disabled={busy}>
           {busy && <Loader2 size={14} className="spin" />} Log
         </button>
-        <input className="input mcard-note" value={note} maxLength={2000} placeholder="Note (optional)" aria-label="Note" onChange={(e) => setNote(e.target.value)} />
+        <input className="input mcard-note" value={note} maxLength={2000} placeholder="Note, like: after the holiday" aria-label="Note" onChange={(e) => setNote(e.target.value)} />
       </form>
       {error && <div className="inline-error">{error}</div>}
 

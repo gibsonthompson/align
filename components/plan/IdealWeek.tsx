@@ -11,7 +11,7 @@ import Sheet from '@/components/Sheet';
 
 const START = 300; // 5 AM
 const END = 1380; // 11 PM
-const HOUR_PX = 26;
+const HOUR_PX = 30;
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TIMES = Array.from({ length: (END - START) / 15 + 1 }, (_, i) => START + i * 15);
 
@@ -71,7 +71,7 @@ export default function IdealWeek({
       <section className="panel">
         <div className="panel-head">
           <h2 className="panel-title">
-            Your Ideal Week <span className="count">{slots.length}</span>
+            Your Dream Week <span className="count">{slots.length}</span>
           </h2>
           <button type="button" className="btn primary" onClick={() => setEdit({ index: null, slot: { day: 1, start: 360, end: 420, label: '', sector_id: null } })}>
             <Plus size={14} /> Add Block
@@ -123,17 +123,17 @@ export default function IdealWeek({
           ))}
         </div>
         <p className="panel-note" style={{ padding: '10px 16px' }}>
-          Double-click an empty spot to add a block there. Leave real gaps: unplanned time is part of the design.
+          Double-click a spot to add to it. Leave real gaps.
         </p>
       </section>
 
       <section className="panel">
         <div className="panel-head">
-          <h2 className="panel-title">Ideal Against This Week</h2>
+          <h2 className="panel-title">Dream Week Next To This Week</h2>
           <span className="panel-note">Hours a week</span>
         </div>
         <div className="panel-body iw-compare">
-          {compare.length === 0 && <p className="dim">Add blocks with a sector to compare your ideal week with what is planned.</p>}
+          {compare.length === 0 && <p className="dim">Add blocks with a sector to see your dream week next to this one.</p>}
           {compare.map(({ s, ideal: i, planned: p }) => (
             <div key={s.id} className="iw-row" style={{ ['--c' as string]: s.colour }}>
               <span className="iw-name">
@@ -151,7 +151,7 @@ export default function IdealWeek({
           {compare.length > 0 && (
             <div className="iw-legend dim">
               <span>
-                <i className="ph-key plannable" /> Ideal
+                <i className="ph-key plannable" /> Dream
               </span>
               <span>
                 <i className="ph-key planned" /> Planned this week
@@ -162,7 +162,7 @@ export default function IdealWeek({
         </div>
       </section>
 
-      <Sheet open={edit !== null} onClose={() => setEdit(null)} title={edit?.index === null ? 'Add To Your Ideal Week' : 'Edit Block'}>
+      <Sheet open={edit !== null} onClose={() => setEdit(null)} title={edit?.index === null ? 'Add To Your Dream Week' : 'Edit Block'}>
         {edit && (
           <div className="iw-form">
             <label className="field">
@@ -172,7 +172,7 @@ export default function IdealWeek({
                 autoFocus
                 value={edit.slot.label}
                 maxLength={80}
-                placeholder="Run, deep work, date night, unplanned"
+                placeholder="Lifetime, client work, guitar, nothing"
                 onChange={(e) => setEdit({ ...edit, slot: { ...edit.slot, label: e.target.value } })}
               />
             </label>

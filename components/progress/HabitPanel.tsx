@@ -11,7 +11,6 @@ import type { HabitRow } from '@/lib/progress';
 import type { HabitSchedule } from '@/lib/types';
 import Dropdown from '@/components/Dropdown';
 import RepeatUntil from '@/components/calendar/RepeatUntil';
-import EmptyState from '@/components/EmptyState';
 import HeatStrip from '@/components/progress/HeatStrip';
 
 const SCHEDULES: { value: HabitSchedule; label: string }[] = [
@@ -150,7 +149,7 @@ export default function HabitPanel({ nodeId, habit, cadence, today, archived }: 
           <span>
             <b>Keep It On The Calendar</b>
             <span className="dim">
-              Its sessions fill the calendar on their own for the weeks ahead, inside the time window. For a set time, like 6:30 to 8:30 AM, make the window exactly that. Delete one day and only that day goes.
+              It books itself every week between those times. Delete one day and only that day goes.
             </span>
           </span>
         </label>
@@ -183,18 +182,15 @@ export default function HabitPanel({ nodeId, habit, cadence, today, archived }: 
       <section className="panel">
         <div className="panel-head">
           <h2 className="panel-title">Habit</h2>
+          {!editing && !archived && (
+            <button type="button" className="btn ghost" style={{ marginLeft: 'auto' }} onClick={() => setEditing(true)}>
+              <Repeat size={13} /> Track It As A Habit
+            </button>
+          )}
         </div>
         {editing ? (
           <div className="panel-body">{form}</div>
-        ) : (
-          <EmptyState Icon={Repeat} title="Not A Habit Yet" body="Give this a schedule and it gets a check-in every day it happens, a streak, and time on the calendar.">
-            {!archived && (
-              <button type="button" className="btn" onClick={() => setEditing(true)}>
-                <Repeat size={14} /> Make It A Habit
-              </button>
-            )}
-          </EmptyState>
-        )}
+        ) : null}
       </section>
     );
   }
@@ -268,7 +264,7 @@ export default function HabitPanel({ nodeId, habit, cadence, today, archived }: 
               </div>
               <div className="stat">
                 <div className="stat-label">Last 4 weeks</div>
-                <div className="stat-value">{s.rate === null ? <span className="dim">None</span> : `${Math.round(s.rate * 100)}%`}</div>
+                <div className="stat-value">{s.rate === null ? <span className="dim">-</span> : `${Math.round(s.rate * 100)}%`}</div>
               </div>
               <div className="stat">
                 <div className="stat-label">Today</div>
@@ -289,8 +285,8 @@ export default function HabitPanel({ nodeId, habit, cadence, today, archived }: 
                 </button>
               </div>
             </div>
-            <HeatStrip habit={habit} logs={habit.logs} today={today} weeks={16} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+            <HeatStrip habit={habit} logs={habit.logs} today={today} weeks={12} />
+            <div style={{ display: habit.auto_place && !note ? 'none' : 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
               <button
                 type="button"
                 className="btn"
@@ -306,7 +302,7 @@ export default function HabitPanel({ nodeId, habit, cadence, today, archived }: 
                   })
                 }
               >
-                {placing ? <Loader2 size={14} className="spin" /> : <CalendarPlus size={14} />} Schedule This Week
+                {placing ? <Loader2 size={14} className="spin" /> : <CalendarPlus size={14} />} Put This Week On The Calendar
               </button>
               {note && <span className="dim" style={{ fontSize: 12.5, alignSelf: 'center' }}>{note}</span>}
             </div>

@@ -11,7 +11,7 @@ type Cell = 'done' | 'skipped' | 'missed' | 'open' | 'off' | 'future' | 'before'
 
 // The last weeks of a habit, one column per week, Monday at the top.
 // Click a past day to cycle it: done, skipped, cleared.
-export default function HeatStrip({ habit, logs, today, weeks = 12, legend = true }: { habit: Habit; logs: HabitLog[]; today: string; weeks?: number; legend?: boolean }) {
+export default function HeatStrip({ habit, logs, today, weeks = 12, legend = true, line = false }: { habit: Habit; logs: HabitLog[]; today: string; weeks?: number; legend?: boolean; line?: boolean }) {
   const router = useRouter();
   const [local, setLocal] = useState<Record<string, 'done' | 'skipped' | null>>({});
   const [, start] = useTransition();
@@ -49,6 +49,19 @@ export default function HeatStrip({ habit, logs, today, weeks = 12, legend = tru
   }
 
   const LABEL: Record<Cell, string> = { done: 'Done', skipped: 'Skipped', missed: 'Missed', open: 'Not done', off: 'Not scheduled', future: '', before: 'Before it started' };
+
+  // One row: the last two weeks up to today.
+  if (line)
+    return (
+      <div className="heat-line">
+        {Array.from({ length: 14 }, (_, i) => addDaysISO(today, i - 13)).map((d) => {
+          const k = cell(d);
+          const clickable = k !== 'before' && !habit.paused;
+          return <button key={d} type="button" className="heat-cell" data-k={k} data-today={d === today} disabled={!clickable} title={`${shortDate(d)}: ${LABEL[k]}${clickable ? '. Click to change.' : ''}`} aria-label={`${shortDate(d)}, ${LABEL[k]}`} onClick={() => cycle(d)} />;
+        })}
+        {error && <div className="inline-error">{error}</div>}
+      </div>
+    );
 
   return (
     <div className="heat">

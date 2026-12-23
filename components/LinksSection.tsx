@@ -4,24 +4,13 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Link2, Loader2, Plus, Search, X } from 'lucide-react';
 import { createLink, deleteLink, findObjects } from '@/app/actions';
-import { groupLabel, kindLabel, LINK_RELATIONS, relationLabel } from '@/lib/kinds';
+import { groupLabel, kindLabel, LINK_RELATIONS, NODE_KINDS, NODE_TYPE_ORDER, relationLabel } from '@/lib/kinds';
 import type { LinkRow, ObjectRef, ObjectType, Relation } from '@/lib/types';
 import ObjectRow, { type SectorLookup } from '@/components/ObjectRow';
 import EmptyState from '@/components/EmptyState';
 import Sheet from '@/components/Sheet';
 
-const GROUP_ORDER = [
-  'Five-Year Visions',
-  '12-Month Milestones',
-  '90-Day Objectives',
-  'Weekly Commitments',
-  'Daily Actions',
-  'Projects',
-  'Phases',
-  'Micro Goals',
-  'Tasks',
-  'Sectors And Areas',
-];
+const GROUP_ORDER = [...NODE_TYPE_ORDER.map((t) => NODE_KINDS[t].plural), 'Sectors And Areas'];
 
 // Everything connected sideways, grouped by type. Links read from both ends.
 export default function LinksSection({
@@ -82,7 +71,7 @@ export default function LinksSection({
         <EmptyState
           Icon={Link2}
           title="Nothing Linked Yet"
-          body="Connect this to the goals it supports, the projects it depends on, or anything related."
+          body="Tie this to a goal it helps, or to something that has to happen first."
         />
       ) : (
         groups.map(([label, rows]) => (
@@ -209,7 +198,7 @@ function LinkSheet({
               style={{ paddingLeft: 34 }}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search goals, projects, sectors"
+              placeholder="Green Line Lawn Care"
               aria-label="Find a page to link"
               autoComplete="off"
             />
@@ -242,7 +231,7 @@ function LinkSheet({
           <div className="panel panel-body" style={{ marginBottom: 14 }}>
             <p style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text-2)' }}>
               <b style={{ color: 'var(--text)' }}>{selfTitle}</b>{' '}
-              {relation === 'supports' ? 'supports' : relation === 'depends_on' ? 'depends on' : 'is related to'}{' '}
+              {relation === 'supports' ? 'helps' : relation === 'depends_on' ? 'needs' : 'is related to'}{' '}
               <b style={{ color: 'var(--text)' }}>{target.title}</b>
               <span className="mono dim" style={{ fontSize: 11.5 }}>
                 {' '}

@@ -2,14 +2,14 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, NotebookText } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { addNote, removeNote, updateNote } from '@/app/actions';
 import { timeAgo } from '@/lib/format';
 import type { Note, ObjectType } from '@/lib/types';
-import EmptyState from '@/components/EmptyState';
+import { examplesFor, like } from '@/lib/examples';
 
 // Notes on any page. Newest first. Each note can be edited or removed.
-export default function NotesSection({ attached, notes }: { attached: { type: ObjectType; id: string }; notes: Note[] }) {
+export default function NotesSection({ attached, notes, topSlug }: { attached: { type: ObjectType; id: string }; notes: Note[]; topSlug: string | null }) {
   const router = useRouter();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,19 +31,13 @@ export default function NotesSection({ attached, notes }: { attached: { type: Ob
 
   return (
     <section className="panel">
-      <div className="panel-head">
-        <h2 className="panel-title">
-          Notes
-          <span className="count">{notes.length}</span>
-        </h2>
-      </div>
-      <div style={{ padding: '4px 18px 14px' }}>
+      <div style={{ padding: 10 }}>
         <textarea
           className="textarea"
-          style={{ minHeight: 84 }}
+          style={{ minHeight: 56 }}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Write a note, a thought, a reflection"
+          placeholder={like(examplesFor(topSlug).note)}
           aria-label="New note"
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -65,13 +59,9 @@ export default function NotesSection({ attached, notes }: { attached: { type: Ob
           </div>
         )}
       </div>
-      {notes.length === 0 ? (
-        <div style={{ borderTop: '1px solid var(--border)' }}>
-          <EmptyState Icon={NotebookText} title="No Notes Yet" body="Anything you jot here stays with this page and shows up in search." />
-        </div>
-      ) : (
-        notes.map((n) => <NoteItem key={n.id} note={n} />)
-      )}
+      {notes.map((n) => (
+        <NoteItem key={n.id} note={n} />
+      ))}
     </section>
   );
 }

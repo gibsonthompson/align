@@ -225,7 +225,7 @@ export async function recordReviewAction(
 ): Promise<ActionResult> {
   if (!(await hasSession())) return err(SIGNED_OUT);
   if (!isId(id)) return err('That page no longer exists.');
-  if (!['continue', 'modify', 'replace', 'stop'].includes(input.verdict)) return err('Pick a verdict.');
+  if (!['continue', 'modify', 'replace', 'stop'].includes(input.verdict)) return err('Pick what happens next.');
   if (!['yes', 'partly', 'no', 'unclear'].includes(input.effective)) return err('Say whether it worked.');
   const summary = cleanBody(input.summary, 5000);
   if (!summary) return err('Write a line on what happened and why.');
@@ -276,7 +276,7 @@ export async function saveMeasureModel(
   },
 ): Promise<ActionResult> {
   if (!(await hasSession())) return err(SIGNED_OUT);
-  if (!isId(id)) return err('That measure no longer exists.');
+  if (!isId(id)) return err('That number no longer exists.');
   const row: Record<string, unknown> = {};
   if (patch.baseline_date !== undefined) {
     if (patch.baseline_date !== null && !isISODate(patch.baseline_date)) return err('Pick a baseline date.');

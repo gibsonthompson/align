@@ -23,7 +23,7 @@ export default function PlanHealthPanel({ health, compact = false }: { health: P
       <div className="panel-head">
         <h2 className="panel-title">Does The Week Fit</h2>
         <Link href="/profile#capacity" className="panel-note">
-          {health.configured ? `${capacity.work_hours_per_week} work hours, ${capacity.buffer_percent}% kept free` : 'Set your capacity'}
+          {health.configured ? `${capacity.work_hours_per_week} work hours, ${capacity.buffer_percent}% left open` : 'Set your hours'}
         </Link>
       </div>
       <div className="panel-body ph-body">
@@ -33,10 +33,10 @@ export default function PlanHealthPanel({ health, compact = false }: { health: P
               <span className="ph-big" data-over={over}>
                 {h1(hours.planned)}
               </span>
-              <span className="dim"> of {h1(hours.plannable)} plannable hours</span>
+              <span className="dim"> of {h1(hours.plannable)} hours</span>
             </div>
             <span className={`tag${over ? (hours.planned > hours.free ? ' late' : ' soon') : ' good'}`}>
-              {hours.planned > hours.free ? 'Over capacity' : over ? 'Using the buffer' : `${h1(hours.left)} hours open`}
+              {hours.planned > hours.free ? 'Too much' : over ? 'Tight' : `${h1(hours.left)} hours open`}
             </span>
           </div>
           <div className="ph-bar" role="img" aria-label={`${h1(hours.planned)} hours planned, ${h1(hours.plannable)} plannable, ${h1(hours.free)} free`}>
@@ -49,10 +49,10 @@ export default function PlanHealthPanel({ health, compact = false }: { health: P
               <i className="ph-key planned" /> Planned
             </span>
             <span>
-              <i className="ph-key plannable" /> Plannable
+              <i className="ph-key plannable" /> Room
             </span>
             <span>
-              <i className="ph-key buffer" /> Kept free
+              <i className="ph-key buffer" /> Left open
             </span>
           </div>
         </div>

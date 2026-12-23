@@ -31,7 +31,7 @@ export function dueLabel(iso: string | null): { text: string; tone: 'late' | 'so
   const today = new Date(`${todayISO()}T12:00:00Z`).getTime();
   const due = new Date(`${iso.slice(0, 10)}T12:00:00Z`).getTime();
   const days = Math.round((due - today) / 86_400_000);
-  if (days < 0) return { text: `${-days} ${days === -1 ? 'day' : 'days'} overdue`, tone: 'late' };
+  if (days < 0) return { text: `${-days} ${days === -1 ? 'day' : 'days'} late`, tone: 'late' };
   if (days === 0) return { text: 'Due today', tone: 'soon' };
   if (days === 1) return { text: 'Due tomorrow', tone: 'soon' };
   if (days <= 7) return { text: `Due in ${days} days`, tone: 'soon' };

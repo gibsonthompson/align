@@ -116,7 +116,7 @@ export default function CalendarSide({
             })}
           </div>
         ) : (
-          <EmptyState Icon={ListChecks} title="Nothing Waiting" body="Actions marked ready to do show up here until they have a time on the calendar." />
+          <EmptyState Icon={ListChecks} title="Nothing waiting" body="To-dos that are ready but have no time yet show up here." />
         )}
       </section>
       <p className="cal-hint">

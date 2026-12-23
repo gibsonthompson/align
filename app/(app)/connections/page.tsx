@@ -28,14 +28,8 @@ export default async function ConnectionsPage() {
 
   return (
     <>
-      <TopBar title="Connections" />
+      <TopBar title="ChatGPT" />
       <div className="content narrow">
-        <div className="page-head">
-          <div>
-            <h1>Connections</h1>
-            <p>Let ChatGPT read and write your life map, with everything it already knows about you behind it.</p>
-          </div>
-        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <section className="panel">
             <div className="panel-head">

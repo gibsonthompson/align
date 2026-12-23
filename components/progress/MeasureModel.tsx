@@ -36,7 +36,7 @@ export default function MeasureModel({ m }: { m: MeasureRow }) {
             {md.needsRecalc && <span className="tag late">Recalculate the plan</span>}
             <span className="dim">{CURVE_LABEL[md.curve]} curve</span>
             <button type="button" className="mcard-toggle" style={{ marginLeft: 'auto' }} onClick={() => setOpen(true)}>
-              <Calculator size={12} /> Plan Math
+              <Calculator size={12} /> The Math
             </button>
           </div>
           {md.status !== 'done' && md.status !== 'no_data' && (
@@ -84,7 +84,7 @@ export default function MeasureModel({ m }: { m: MeasureRow }) {
         <div className="mmodel-head">
           <span className="dim">Give it a target and date to track pace.</span>
           <button type="button" className="mcard-toggle" style={{ marginLeft: 'auto' }} onClick={() => setOpen(true)}>
-            <Calculator size={12} /> Plan Math
+            <Calculator size={12} /> The Math
           </button>
         </div>
       )}
@@ -125,7 +125,7 @@ function ModelSheet({ m, open, onClose }: { m: MeasureRow; open: boolean; onClos
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Plan Math: ${m.name}`}>
+    <Sheet open={open} onClose={onClose} title={`The Math: ${m.name}`}>
       <div className="field">
         <span className="field-label">How progress should build</span>
         <div className="rv-verdicts">

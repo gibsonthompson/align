@@ -143,7 +143,7 @@ export default function BlockSheet({
             className="input"
             value={d.title}
             maxLength={300}
-            placeholder={d.nodeTitle ? d.nodeTitle : 'What is this time for?'}
+            placeholder={d.nodeTitle ? d.nodeTitle : 'Call with Eduardo about dumpster prices'}
             onChange={(e) => set({ title: e.target.value })}
           />
         </label>
@@ -284,7 +284,7 @@ export default function BlockSheet({
 
         <label className="field">
           <span className="field-label">Notes</span>
-          <textarea className="textarea" rows={3} value={d.notes} maxLength={5000} placeholder="Details, agenda, anything to remember. Also used to file it in the right sector." onChange={(e) => set({ notes: e.target.value })} />
+          <textarea className="textarea" rows={3} value={d.notes} maxLength={5000} placeholder="Bring the July invoice and ask about spring cleanups" onChange={(e) => set({ notes: e.target.value })} />
         </label>
 
         {error && (
@@ -343,7 +343,7 @@ function PagePicker({ onPick, onCancel }: { onPick: (o: ObjectRef) => void; onCa
           style={{ paddingLeft: 30 }}
           autoFocus
           value={q}
-          placeholder="Search your pages"
+          placeholder="Green Line Lawn Care"
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {

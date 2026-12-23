@@ -13,14 +13,8 @@ export default async function VisionPage() {
   const [life, sectors, health] = await Promise.all([getLifestyle(), getSectors(), planHealth()]);
   return (
     <>
-      <TopBar title="Vision" />
-      <div className="content">
-        <div className="page-head">
-          <div>
-            <h1>Vision</h1>
-            <p>The life the goals are for: how a great week actually runs, and what no plan is allowed to take.</p>
-          </div>
-        </div>
+      <TopBar title="Dream Week" />
+      <div className="content fit dream">
         <LifestyleEditor lifestyle={life} />
         <IdealWeek slots={life.ideal_week} sectors={sectors} planned={health.bySector.map((s) => ({ sector_id: s.sector_id, minutes: s.minutes }))} />
       </div>

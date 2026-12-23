@@ -26,7 +26,7 @@ const EFFECTIVE: { v: Effective; label: string }[] = [
   { v: 'unclear', label: 'Unclear' },
 ];
 const verdictTone = (v: string) => (v === 'continue' ? ' good' : v === 'stop' || v === 'replace' ? ' late' : v === 'modify' ? ' soon' : '');
-const pctText = (n: number | null) => (n === null ? 'Not measured' : `${Math.round(n * 100)}%`);
+const pctText = (n: number | null) => (n === null ? 'No data' : `${Math.round(n * 100)}%`);
 
 // The reasoning behind a strategy or experiment, its review date, the verdicts
 // so far, and a review that looks at the evidence before deciding.
@@ -67,13 +67,13 @@ export default function StrategyPanel({ node, reviews, autoReview = false }: { n
     <section className="panel strat">
       <div className="panel-head">
         <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Icon size={15} /> {isExp ? 'The Experiment' : isStrategy ? 'Why This Should Work' : 'Reviews'}
+          <Icon size={15} /> {isExp ? 'The Trial Run' : isStrategy ? 'Why This Should Work' : 'Is It Working?'}
         </h2>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {node.verdict && <span className={`tag${verdictTone(node.verdict)}`}>{VERDICT_LABEL[node.verdict]}</span>}
           {!node.archived && (
             <button type="button" className={`btn${overdue ? ' primary' : ''}`} onClick={() => setOpen(true)}>
-              <ClipboardCheck size={14} /> Review Now
+              <ClipboardCheck size={14} /> Look Back
             </button>
           )}
         </div>
@@ -82,14 +82,14 @@ export default function StrategyPanel({ node, reviews, autoReview = false }: { n
       <div className="panel-body strat-body">
         {isStrategy && (
           <label className="field">
-            <span className="field-label">The rationale: why this should move the goal, and what it costs</span>
+            <span className="field-label">Why this should work, and what it costs you</span>
             <textarea
               data-field="rationale"
               className="textarea"
               rows={3}
               value={rationale}
               maxLength={5000}
-              placeholder="The mechanism. What changes because of this, and why that moves the number or the outcome above."
+              placeholder="Med spas miss calls while treating clients. Hearing their own demo answer one makes the case for me."
               onChange={(e) => setRationale(e.target.value)}
               onBlur={() => rationale !== node.rationale && save({ rationale })}
             />
@@ -98,27 +98,27 @@ export default function StrategyPanel({ node, reviews, autoReview = false }: { n
         {isExp && (
           <div className="strat-grid">
             <label className="field">
-              <span className="field-label">Hypothesis</span>
+              <span className="field-label">What you think will happen</span>
               <textarea
                 data-field="hypothesis"
                 className="textarea"
                 rows={3}
                 value={hypothesis}
                 maxLength={2000}
-                placeholder="If I do X for N weeks, Y will change by Z."
+                placeholder="200 emails in 3 weeks gets 10 demos booked"
                 onChange={(e) => setHypothesis(e.target.value)}
                 onBlur={() => hypothesis !== node.hypothesis && save({ hypothesis })}
               />
             </label>
             <label className="field">
-              <span className="field-label">Judged by</span>
+              <span className="field-label">It worked if</span>
               <textarea
                 data-field="success"
                 className="textarea"
                 rows={3}
                 value={success}
                 maxLength={2000}
-                placeholder="Exactly what counts as it working at the end."
+                placeholder="5 or more booked calls by January 15"
                 onChange={(e) => setSuccess(e.target.value)}
                 onBlur={() => success !== node.success_criteria && save({ success_criteria: success })}
               />
@@ -128,7 +128,7 @@ export default function StrategyPanel({ node, reviews, autoReview = false }: { n
         <div className="strat-meta">
           <label className="strat-date">
             <CalendarClock size={14} />
-            <span>Review on</span>
+            <span>Look back on</span>
             <input
               type="date"
               className="input"
@@ -143,11 +143,11 @@ export default function StrategyPanel({ node, reviews, autoReview = false }: { n
               Trial runs {shortDate(node.start_date)} to {shortDate(node.due_date)}
             </span>
           )}
-          {overdue && <span className="tag soon">Review due</span>}
+          {overdue && <span className="tag soon">Time to look back</span>}
         </div>
         {node.verdict_note && (
           <p className="strat-note">
-            <span className="dim">Last verdict: </span>
+            <span className="dim">Last time: </span>
             {node.verdict_note}
           </p>
         )}
@@ -203,7 +203,7 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
   }, [open, node.id]);
 
   function submit() {
-    if (!verdict) return setError('Pick a verdict.');
+    if (!verdict) return setError('Pick what happens next.');
     if (!summary.trim()) return setError('Write a line on what happened and why.');
     setError(null);
     start(async () => {
@@ -225,7 +225,7 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Review: ${node.title}`}>
+    <Sheet open={open} onClose={onClose} title={`Look Back: ${node.title}`}>
       {!ev && !loadErr && (
         <div className="dim" style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 0 16px' }}>
           <Loader2 size={14} className="spin" /> Gathering what happened
@@ -239,18 +239,18 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
           </div>
           <div className="bal four rv-stats">
             <div className="stat">
-              <div className="stat-label">Carried out</div>
+              <div className="stat-label">Did it</div>
               <div className={`stat-value${ev.execution !== null && ev.execution >= 0.7 ? ' good' : ev.execution !== null && ev.execution < 0.5 ? ' late' : ''}`}>{pctText(ev.execution)}</div>
             </div>
             <div className="stat">
-              <div className="stat-label">Actions done</div>
+              <div className="stat-label">To-dos done</div>
               <div className="stat-value">
                 {ev.actions.done}
                 <span className="dim" style={{ fontSize: 14 }}>/{ev.actions.planned}</span>
               </div>
             </div>
             <div className="stat">
-              <div className="stat-label">Blocks done</div>
+              <div className="stat-label">Calendar done</div>
               <div className="stat-value">
                 {ev.calendar.done}
                 <span className="dim" style={{ fontSize: 14 }}>/{ev.calendar.blocks}</span>
@@ -259,7 +259,7 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
             <div className="stat">
               <div className="stat-label">The numbers</div>
               <div className={`stat-value${ev.effectiveness === 'improving' ? ' good' : ev.effectiveness === 'worse' ? ' late' : ''}`} style={{ fontSize: 17 }}>
-                {ev.effectiveness === 'improving' ? 'Moving' : ev.effectiveness === 'worse' ? 'Wrong way' : ev.effectiveness === 'flat' ? 'Flat' : 'None tracked'}
+                {ev.effectiveness === 'improving' ? 'Moving' : ev.effectiveness === 'worse' ? 'Wrong way' : ev.effectiveness === 'flat' ? 'Flat' : 'No numbers'}
               </div>
             </div>
           </div>
@@ -272,7 +272,7 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
               ))}
               {ev.measures.map((m) => (
                 <div key={m.name}>
-                  <span className="dim">Measure</span> {m.name}: {m.start ?? 'none'} to {m.end ?? 'none'} {m.unit}
+                  <span className="dim">Number</span> {m.name}: {m.start ?? 'none'} to {m.end ?? 'none'} {m.unit}
                   {m.toward_target === true ? ', toward the target' : m.toward_target === false ? ', away from the target' : ''}
                 </div>
               ))}
@@ -283,7 +283,7 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
       )}
 
       <div className="field" style={{ marginTop: 14 }}>
-        <span className="field-label">Verdict</span>
+        <span className="field-label">What now</span>
         <div className="rv-verdicts">
           {VERDICTS.map((x) => (
             <button key={x.v} type="button" className="rv-verdict" aria-pressed={verdict === x.v} onClick={() => setVerdict(x.v)}>
@@ -304,7 +304,7 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
         </div>
       </div>
       <label className="field" style={{ marginTop: 12 }}>
-        <span className="field-label">What happened, and why this verdict</span>
+        <span className="field-label">What happened, and why</span>
         <textarea className="textarea" rows={3} value={summary} maxLength={5000} onChange={(e) => setSummary(e.target.value)} />
       </label>
       {verdict === 'modify' && (
@@ -315,14 +315,14 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
       )}
       {(verdict === 'continue' || verdict === 'modify') && (
         <label className="field" style={{ marginTop: 12 }}>
-          <span className="field-label">Next review</span>
+          <span className="field-label">Look back again on</span>
           <input type="date" className="input" value={next} min={todayISO()} style={{ colorScheme: 'dark', width: 170 }} onChange={(e) => setNext(e.target.value)} />
         </label>
       )}
       {(verdict === 'replace' || verdict === 'stop') && (
         <label className="rv-check">
           <input type="checkbox" checked={pause} onChange={(e) => setPause(e.target.checked)} />
-          <span>Pause the open work under it. It stays on record as abandoned with its reasoning{verdict === 'replace' ? '; add the replacement under the goal above' : ''}.</span>
+          <span>Pause the open work under it. It stays on record with your reason{verdict === 'replace' ? '; add the new plan under the goal above' : ''}.</span>
         </label>
       )}
       {error && (
@@ -335,7 +335,7 @@ function ReviewSheet({ node, open, onClose }: { node: AlignNode; open: boolean; 
           Cancel
         </button>
         <button type="button" className="btn lg primary" onClick={submit} disabled={busy}>
-          {busy && <Loader2 size={14} className="spin" />} Save Review
+          {busy && <Loader2 size={14} className="spin" />} Save
         </button>
       </div>
     </Sheet>

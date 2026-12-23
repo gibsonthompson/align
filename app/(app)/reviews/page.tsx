@@ -19,12 +19,11 @@ const tone = (v: string) => (v === 'continue' ? ' good' : v === 'modify' ? ' soo
 export default async function ReviewsPage() {
   await requireSession();
   const today = todayISO();
-  const [due, recentRes, health, sectors, activeRes] = await Promise.all([
+  const [due, recentRes, health, sectors] = await Promise.all([
     reviewsDue(14),
     db().from('align_reviews').select(REVIEW_COLS).order('created_at', { ascending: false }).limit(30),
     planHealth(),
     getSectors(),
-    db().from('align_nodes').select('id', { count: 'exact', head: true }).eq('archived', false).in('type', ['strategy', 'experiment']).in('status', ['active', 'planned']),
   ]);
   const recent = (recentRes.data ?? []) as Review[];
   const ids = [...new Set(recent.map((r) => r.node_id))];
@@ -37,44 +36,23 @@ export default async function ReviewsPage() {
 
   return (
     <>
-      <TopBar title="Reviews" />
-      <div className="content">
-        <div className="page-head">
-          <div>
-            <h1>Reviews</h1>
-            <p>Judge both sides: was it done, and did it work. Doing everything with no progress means the strategy needs changing, not more effort.</p>
-          </div>
-        </div>
-
-        <div className="bal four" style={{ marginBottom: 18 }}>
-          <div className="stat">
-            <div className="stat-label">Due now</div>
-            <div className={`stat-value${overdue ? ' late' : ''}`}>{overdue}</div>
-          </div>
-          <div className="stat">
-            <div className="stat-label">Due in 2 weeks</div>
-            <div className="stat-value">{due.length}</div>
-          </div>
-          <div className="stat">
-            <div className="stat-label">Strategies running</div>
-            <div className="stat-value">{activeRes.count ?? 0}</div>
-          </div>
-          <div className="stat">
-            <div className="stat-label">Carried out, recent reviews</div>
-            <div className="stat-value">{avgExec === null ? 'None' : `${Math.round(avgExec * 100)}%`}</div>
-          </div>
-        </div>
-
-        <div className="two-col">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
+      <TopBar title="Is It Working?">
+        <span className="top-note">
+          {overdue ? `${overdue} to look back on now` : 'Nothing to look back on right now'}
+          {avgExec === null ? '' : `, ${Math.round(avgExec * 100)}% of the plan done lately`}
+        </span>
+      </TopBar>
+      <div className="content fit">
+        <div className="split half">
+          <div className="stack">
             <section className="panel">
               <div className="panel-head">
                 <h2 className="panel-title">
-                  Due For Review <span className="count">{due.length}</span>
+                  Time To Look Back <span className="count">{due.length}</span>
                 </h2>
               </div>
               {due.length === 0 ? (
-                <EmptyState Icon={ClipboardCheck} title="Nothing Due" body="Strategies and experiments show up here when their review date comes around. Give each one a review date when you create it." />
+                <EmptyState Icon={ClipboardCheck} title="Nothing due" body="Give a game plan a Look Back date, like emailing med spas for 3 weeks, and it shows up here that day." />
               ) : (
                 <div className="rv-list">
                   {due.map((d) => {
@@ -100,11 +78,11 @@ export default async function ReviewsPage() {
             <section className="panel">
               <div className="panel-head">
                 <h2 className="panel-title">
-                  Recent Verdicts <span className="count">{recent.length}</span>
+                  What You Decided <span className="count">{recent.length}</span>
                 </h2>
               </div>
               {recent.length === 0 ? (
-                <EmptyState Icon={NotebookPen} title="No Reviews Yet" body="When you or ChatGPT review a strategy, the verdict and the evidence behind it are kept here and on the page." />
+                <EmptyState Icon={NotebookPen} title="Nothing decided yet" body="When you keep, change or stop a plan, the reason is kept here." />
               ) : (
                 <div className="rv-list">
                   {recent.map((r) => {

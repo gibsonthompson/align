@@ -1,6 +1,7 @@
 import 'server-only';
 import { db } from '@/lib/db';
 import { NODE_KINDS } from '@/lib/kinds';
+import { PLAIN_RULES } from '@/lib/plain';
 import { isISODate, todayISO } from '@/lib/format';
 import type { AlignNode, BrainMessage, BrainReply, Fact, NodeType, ObjectType, Sector } from '@/lib/types';
 import { FACT_COLS, factLine, factState, getLifestyle } from '@/lib/profile';
@@ -90,6 +91,8 @@ REPORTING
 - actionable: true when the page already passes the test above (or is a commitment whose actions do); then propose more only if splitting genuinely helps.
 - gap: one sentence on what still stands between this page and something he can do today. Empty when actionable.
 - facts_learned: durable facts from his answers, as plain statements ("Has 30 minutes on weekday evenings"). Temporary circumstances only when they matter, saying they are temporary. Empty when nothing new.
+
+${PLAIN_RULES}
 
 Style: plain, direct, specific. No hype or motivational filler. Never use the words "tackle" or "tackling". Never use em dashes. Titles in sentence case.`;
 

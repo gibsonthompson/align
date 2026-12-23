@@ -5,7 +5,7 @@ import TopBar from '@/components/TopBar';
 export const dynamic = 'force-dynamic';
 
 function Meter({ v }: { v: number | null }) {
-  if (!v) return <span className="dim">Not rated</span>;
+  if (!v) return <span className="dim">-</span>;
   return (
     <span className="meter" aria-label={`${v} of 10`}>
       {Array.from({ length: 10 }, (_, i) => (
@@ -17,30 +17,19 @@ function Meter({ v }: { v: number | null }) {
 
 export default async function LifePage() {
   const [sectors, all] = await Promise.all([getLifeOverview(), getSectors()]);
-  const priorities = sectors.filter((s) => s.mode === 'priority').length;
-  const total = sectors.reduce((n, s) => n + s.pages, 0);
 
   return (
     <>
-      <TopBar title="Life" />
-      <div className="content">
-        <div className="page-head">
-          <div>
-            <h1>Life</h1>
-            <p>
-              {sectors.length} sectors, {total} {total === 1 ? 'page' : 'pages'}
-              {priorities ? `, ${priorities} marked as a current priority` : ''}.
-            </p>
-          </div>
-        </div>
+      <TopBar title="All Sectors" />
+      <div className="content fit">
         <section className="panel ltable">
           <div className="lhead" aria-hidden>
             <span>Sector</span>
-            <span>Pages</span>
-            <span>Active</span>
-            <span>Overdue</span>
-            <span className="c-wide">Mode</span>
-            <span className="c-wide">Satisfaction</span>
+            <span>Inside</span>
+            <span>Doing</span>
+            <span>Late</span>
+            <span className="c-wide">Right now</span>
+            <span className="c-wide">Happy with it</span>
             <span className="c-wide">Areas</span>
           </div>
           {sectors.map((s) => {
@@ -56,7 +45,7 @@ export default async function LifePage() {
                 <span className="num" style={s.overdue ? { color: 'var(--red)' } : undefined}>
                   {s.overdue}
                 </span>
-                <span className="c-wide">{s.mode ? <span className="tag">{s.mode === 'priority' ? 'Priority' : 'Maintain'}</span> : <span className="dim">None</span>}</span>
+                <span className="c-wide">{s.mode ? <span className="tag">{s.mode === 'priority' ? 'Push It' : 'Steady'}</span> : <span className="dim">-</span>}</span>
                 <span className="c-wide">
                   <Meter v={s.satisfaction} />
                 </span>

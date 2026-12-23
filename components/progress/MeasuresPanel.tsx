@@ -1,40 +1,32 @@
 'use client';
 
 import { useState } from 'react';
-import { Gauge, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { MeasureRow } from '@/lib/progress';
 import type { SectorLookup } from '@/components/ObjectRow';
-import EmptyState from '@/components/EmptyState';
-import MeasureCard from '@/components/progress/MeasureCard';
+import { examplesFor, like } from '@/lib/examples';
 import MeasureForm from '@/components/progress/MeasureForm';
+import NumberRow from '@/components/progress/NumberRow';
 
 // The numbers that tell whether this page is actually moving.
-export default function MeasuresPanel({ nodeId, measures, today, sectors, archived }: { nodeId: string; measures: MeasureRow[]; today: string; sectors: SectorLookup; archived: boolean }) {
+export default function MeasuresPanel({ nodeId, measures, today, sectors, archived, topSlug }: { nodeId: string; measures: MeasureRow[]; today: string; sectors: SectorLookup; archived: boolean; topSlug: string | null }) {
   const [adding, setAdding] = useState(false);
+  const ex = examplesFor(topSlug);
   return (
-    <section className="mpanel">
-      <div className="mpanel-head">
-        <h2 className="panel-title">
-          Measures <span className="count">{measures.length}</span>
-        </h2>
+    <section className="panel">
+      <div className="panel-head">
+        <h2 className="panel-title">Numbers</h2>
+        {measures.length === 0 && <span className="panel-note">{like(ex.number)}</span>}
         {!archived && (
-          <button type="button" className="btn" onClick={() => setAdding(true)}>
-            <Plus size={14} /> Add Measure
+          <button type="button" className="btn ghost" style={{ marginLeft: 'auto' }} onClick={() => setAdding(true)}>
+            <Plus size={13} /> Track A Number
           </button>
         )}
       </div>
-      {measures.length ? (
-        <div className="mgrid" data-odd={measures.length % 2 === 1}>
-          {measures.map((m) => (
-            <MeasureCard key={m.id} m={m} today={today} sectors={sectors} showPage={false} />
-          ))}
-        </div>
-      ) : (
-        <section className="panel">
-          <EmptyState Icon={Gauge} title="No Measures Yet" body="Track the number that proves this is working: weight, miles, savings, songs learned. Progress toward its target shows here." />
-        </section>
-      )}
-      <MeasureForm open={adding} onClose={() => setAdding(false)} nodeId={nodeId} />
+      {measures.map((m) => (
+        <NumberRow key={m.id} m={m} today={today} sectors={sectors} />
+      ))}
+      <MeasureForm open={adding} onClose={() => setAdding(false)} nodeId={nodeId} topSlug={topSlug} />
     </section>
   );
 }

@@ -34,21 +34,35 @@ export interface KindInfo {
   horizon?: string;
 }
 
+// What each kind is called on screen: the words a person would use out loud.
+// The keys (vision, objective, commitment...) are what the database and ChatGPT
+// use and never show. A dated action and an undated task are both just a To-Do.
 export const NODE_KINDS: Record<NodeType, KindInfo> = {
-  vision: { label: 'Five-Year Vision', plural: 'Five-Year Visions', next: 'milestone', Icon: Telescope, horizon: '5 Years' },
-  milestone: { label: '12-Month Milestone', plural: '12-Month Milestones', next: 'objective', Icon: Flag, horizon: '12 Months' },
-  objective: { label: '90-Day Objective', plural: '90-Day Objectives', next: 'strategy', Icon: Target, horizon: '90 Days' },
-  strategy: { label: 'Strategy', plural: 'Strategies', next: 'commitment', Icon: Route },
-  experiment: { label: 'Experiment', plural: 'Experiments', next: 'action', Icon: FlaskConical },
+  vision: { label: '5-Year Goal', plural: '5-Year Goals', next: 'milestone', Icon: Telescope, horizon: '5 Years' },
+  milestone: { label: '1-Year Goal', plural: '1-Year Goals', next: 'objective', Icon: Flag, horizon: '1 Year' },
+  objective: { label: '90-Day Goal', plural: '90-Day Goals', next: 'strategy', Icon: Target, horizon: '90 Days' },
+  strategy: { label: 'Game Plan', plural: 'Game Plans', next: 'commitment', Icon: Route },
+  experiment: { label: 'Trial Run', plural: 'Trial Runs', next: 'action', Icon: FlaskConical },
   month: { label: 'Month', plural: 'Months', next: 'week', Icon: CalendarDays, horizon: 'One Month' },
   week: { label: 'Week', plural: 'Weeks', next: 'action', Icon: CalendarRange, horizon: 'One Week' },
-  commitment: { label: 'Weekly Commitment', plural: 'Weekly Commitments', next: 'action', Icon: CalendarCheck, horizon: 'This Week' },
-  action: { label: 'Daily Action', plural: 'Daily Actions', next: 'task', Icon: CircleCheck, horizon: 'Today' },
+  commitment: { label: 'Routine', plural: 'Routines', next: 'action', Icon: CalendarCheck, horizon: 'Every Week' },
+  action: { label: 'To-Do', plural: 'To-Dos', next: 'task', Icon: CircleCheck, horizon: 'Today' },
   project: { label: 'Project', plural: 'Projects', next: 'phase', Icon: FolderKanban },
-  phase: { label: 'Phase', plural: 'Phases', next: 'task', Icon: Layers },
-  task: { label: 'Task', plural: 'Tasks', next: 'task', Icon: ListChecks },
-  micro_goal: { label: 'Micro Goal', plural: 'Micro Goals', next: 'task', Icon: Sparkles },
+  phase: { label: 'Part', plural: 'Parts', next: 'task', Icon: Layers },
+  task: { label: 'To-Do', plural: 'To-Dos', next: 'task', Icon: ListChecks },
+  micro_goal: { label: 'Small Goal', plural: 'Small Goals', next: 'task', Icon: Sparkles },
 };
+
+// Kinds to offer in a menu, without listing To-Do twice. `keep` is always in.
+export function kindChoices(types: NodeType[], keep?: NodeType): NodeType[] {
+  const out: NodeType[] = [];
+  for (const t of types) {
+    const same = out.findIndex((o) => NODE_KINDS[o].label === NODE_KINDS[t].label);
+    if (same < 0) out.push(t);
+    else if (t === keep) out[same] = t;
+  }
+  return out;
+}
 
 // The order types are listed in, top of the hierarchy first.
 export const NODE_TYPE_ORDER: NodeType[] = [
@@ -76,15 +90,15 @@ export const SECTOR_ROOT_TYPES: NodeType[] = ['vision', 'milestone', 'objective'
 // Kinds that carry a reason, a trial or a review date.
 export const STRATEGY_TYPES: NodeType[] = ['strategy', 'experiment'];
 
-export const VERDICT_LABEL: Record<string, string> = { continue: 'Continue', modify: 'Modify', replace: 'Replace', stop: 'Stop' };
+export const VERDICT_LABEL: Record<string, string> = { continue: 'Keep Going', modify: 'Change It', replace: 'Swap It', stop: 'Stop' };
 
 export const STATUS_LABEL: Record<NodeStatus, string> = {
   inbox: 'Inbox',
-  planned: 'Planned',
-  active: 'Active',
+  planned: 'Not Started',
+  active: 'Doing',
   done: 'Done',
-  paused: 'Paused',
-  abandoned: 'Abandoned',
+  paused: 'On Hold',
+  abandoned: 'Dropped',
 };
 
 export const STATUS_ORDER: NodeStatus[] = ['active', 'planned', 'paused', 'done', 'abandoned', 'inbox'];
@@ -110,15 +124,15 @@ export const SECTOR_ICON_NAMES = Object.keys(SECTOR_ICONS);
 // How a link reads from this page's side.
 export function relationLabel(relation: Relation, direction: 'out' | 'in'): string {
   const out: Record<Relation, string> = {
-    supports: 'Supports',
-    depends_on: 'Depends On',
+    supports: 'Helps',
+    depends_on: 'Needs',
     pictured_in: 'Pictured In',
     scheduled_as: 'Scheduled As',
     reviewed_in: 'Reviewed In',
     related: 'Related',
   };
   const inn: Record<Relation, string> = {
-    supports: 'Supported By',
+    supports: 'Helped By',
     depends_on: 'Needed By',
     pictured_in: 'Pictures',
     scheduled_as: 'Schedules',
@@ -130,8 +144,8 @@ export function relationLabel(relation: Relation, direction: 'out' | 'in'): stri
 
 // Relations offered when linking two pages (the rest arrive with later phases).
 export const LINK_RELATIONS: { value: Relation; label: string }[] = [
-  { value: 'supports', label: 'Supports' },
-  { value: 'depends_on', label: 'Depends On' },
+  { value: 'supports', label: 'Helps' },
+  { value: 'depends_on', label: 'Needs' },
   { value: 'related', label: 'Related To' },
 ];
 

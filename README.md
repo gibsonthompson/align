@@ -38,6 +38,14 @@ Migrations live in `supabase/migrations` and are already applied to Detail Pro:
 
 The Groceries page: scan a receipt (one to four photos of it) and OpenAI reads every line into items with categories; review and fix anything before saving, or add a trip by hand. It shows spending by week and month against a weekly budget, where the money goes, what gets bought most and its price changes, and how long a full trip of food lasts (from the day it ran out, or the gap to the next full trip). Pick a set shopping day and it warns when the food will run out first. ChatGPT gets `get_groceries`, `log_grocery_trip` and `mark_food_ran_out`.
 
+## How It Should Feel
+
+- **One screen.** On a computer every page fits the window. Only a long list scrolls, inside its own box (`app/compact.css`, the `.content.fit` layout).
+- **Not a maze.** One bar across the top (`components/TopNav.tsx`): sectors first, each opening to everything in it. A page shows what is inside it two levels deep (`components/ChildrenSection.tsx`), so nothing has to be opened to see what it holds.
+- **Words people say.** Kinds have plain names on screen (`lib/kinds.ts`: 5-Year Goal, Game Plan, Routine, To-Do, Part). The database and ChatGPT keep the original type keys.
+- **Real examples.** Empty boxes show an example from Gibson's life, picked by sector and kind (`lib/examples.ts`). Never "Enter a title".
+- **The AI follows the same rules.** `lib/plain.ts` goes into the prompts for the in-app AI, ChatGPT and Clyde.
+
 ## The Brain
 
 Every sector and page has a brain panel (`lib/brain.ts`). It reads the whole path above the page, the pages already under it and the facts it knows, then either asks what only Gibson can answer (with tap-to-pick options) or proposes the next, more specific layer with a done criterion and effort on each. Accepted proposals become real pages; "Keep Going" opens one and runs the brain again, until a step passes the actionable test: one sitting, a verb, the exact object, a method, a measurable finish.

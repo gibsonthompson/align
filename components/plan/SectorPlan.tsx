@@ -3,13 +3,15 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveSectorPlan } from '@/app/plan-actions';
+import { examplesFor, like } from '@/lib/examples';
 import type { Sector } from '@/lib/types';
 
 const toNum = (s: string) => (s.trim() === '' ? null : Number(s.replace(/[$,\s]/g, '')));
 
 // Where this part of life is now, where he wants it, and what he will give it.
-export default function SectorPlan({ sector }: { sector: Sector }) {
+export default function SectorPlan({ sector, topSlug }: { sector: Sector; topSlug: string }) {
   const router = useRouter();
+  const ex = examplesFor(topSlug);
   const [now, setNow] = useState(sector.current_state ?? '');
   const [want, setWant] = useState(sector.desired_state ?? '');
   const [hours, setHours] = useState(sector.weekly_hours === null || sector.weekly_hours === undefined ? '' : String(sector.weekly_hours));
@@ -31,26 +33,22 @@ export default function SectorPlan({ sector }: { sector: Sector }) {
 
   return (
     <section className="panel">
-      <div className="panel-head">
-        <h2 className="panel-title">Now And Where You Want It</h2>
-        <span className="panel-note">The gap every plan here exists to close</span>
-      </div>
       <div className="panel-body sp-grid">
         <label className="field">
-          <span className="field-label">Where it is now</span>
-          <textarea data-field="now" className="textarea" rows={4} value={now} maxLength={5000} placeholder="Honestly, how this part of life is going today." onChange={(e) => setNow(e.target.value)} onBlur={() => now !== (sector.current_state ?? '') && save({ current_state: now })} />
+          <span className="field-label">Right now</span>
+          <textarea data-field="now" className="textarea" rows={2} value={now} maxLength={5000} placeholder={like(ex.now)} onChange={(e) => setNow(e.target.value)} onBlur={() => now !== (sector.current_state ?? '') && save({ current_state: now })} />
         </label>
         <label className="field">
-          <span className="field-label">Where you want it</span>
-          <textarea data-field="want" className="textarea" rows={4} value={want} maxLength={5000} placeholder="Concretely, what it looks like when it is right." onChange={(e) => setWant(e.target.value)} onBlur={() => want !== (sector.desired_state ?? '') && save({ desired_state: want })} />
+          <span className="field-label">What you want</span>
+          <textarea data-field="want" className="textarea" rows={2} value={want} maxLength={5000} placeholder={like(ex.want)} onChange={(e) => setWant(e.target.value)} onBlur={() => want !== (sector.desired_state ?? '') && save({ desired_state: want })} />
         </label>
         <label className="field">
-          <span className="field-label">Hours a week you will give it</span>
+          <span className="field-label">Hours a week</span>
           <input
             className="input"
             inputMode="decimal"
             value={hours}
-            placeholder="Not set"
+            placeholder="10"
             onChange={(e) => setHours(e.target.value.replace(/[^\d.]/g, ''))}
             onBlur={() => {
               const v = toNum(hours);
@@ -59,12 +57,12 @@ export default function SectorPlan({ sector }: { sector: Sector }) {
           />
         </label>
         <label className="field">
-          <span className="field-label">Money a month you will spend on it</span>
+          <span className="field-label">Dollars a month</span>
           <input
             className="input"
             inputMode="decimal"
             value={money}
-            placeholder="Not set"
+            placeholder="$150"
             onChange={(e) => setMoney(e.target.value)}
             onBlur={() => {
               const v = toNum(money);

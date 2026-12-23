@@ -26,26 +26,11 @@ export default async function GroceriesPage() {
 
   return (
     <>
-      <TopBar title="Groceries" />
-      <div className="content" style={{ ['--c' as string]: colour }}>
-        <div className="page-head gr-page-head">
-          <div>
-            <div className="eyebrow">
-              {nutrition ? (
-                <Link href={`/s/${nutrition.slug}`}>
-                  <i className="swatch" aria-hidden style={{ marginRight: 6 }} />
-                  {nutrition.name}
-                </Link>
-              ) : (
-                'Food and spending'
-              )}
-            </div>
-            <h1 style={{ marginTop: 8 }}>Groceries</h1>
-          </div>
-          <GroceryActions />
-        </div>
-
-        <div className="bal four" style={{ marginBottom: 18 }}>
+      <TopBar title="Groceries">
+        <GroceryActions />
+      </TopBar>
+      <div className="content fit gro" style={{ ['--c' as string]: colour }}>
+        <div className="bal four">
           <div className="stat">
             <div className="stat-label">This Week</div>
             <div className={`stat-value${weekVsBudget !== null && weekVsBudget > 0 ? ' late' : ''}`}>{money(stats.thisWeek) || '$0'}</div>
@@ -76,7 +61,7 @@ export default async function GroceriesPage() {
           </div>
         </div>
 
-        <div className="two-col" style={{ marginBottom: 18 }}>
+        <div className="two-col">
           <section className="panel">
             <div className="panel-head">
               <h2 className="panel-title">Spending</h2>

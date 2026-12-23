@@ -128,7 +128,7 @@ export async function GET(req: Request) {
     next_actions: ((due.ready_to_do as J[]) ?? []).filter((n) => !n.due_date).slice(0, 6).map(item),
     goals: goalRows.map((g) => ({
       title: g.title,
-      kind: g.type === 'objective' ? '90-day objective' : g.type === 'micro_goal' ? 'micro goal' : g.type,
+      kind: g.type === 'objective' ? '90-day goal' : g.type === 'micro_goal' ? 'small goal' : g.type,
       ...(g.due_date ? { due: g.due_date } : {}),
       ...(g.sector_id && sectorName.get(g.sector_id) ? { sector: sectorName.get(g.sector_id) } : {}),
       ...(g.parent_id && titleOf.get(g.parent_id) ? { toward: titleOf.get(g.parent_id) } : {}),

@@ -64,6 +64,7 @@ export default function HabitItem({ h, today, sectors, full = false }: { h: Habi
             {!h.paused && s.skippedToday && <span className="tag">Skipped today</span>}
           </span>
         </div>
+        {full && <HeatStrip habit={h} logs={h.logs} today={today} line />}
         <div className="habit-stats">
           <span className="habit-week" title="Done this week">
             <span className="mono">
@@ -84,7 +85,6 @@ export default function HabitItem({ h, today, sectors, full = false }: { h: Habi
           )}
         </div>
       </div>
-      {full && <HeatStrip habit={h} logs={h.logs} today={today} weeks={12} legend={false} />}
       {error && <div className="inline-error">{error}</div>}
     </div>
   );

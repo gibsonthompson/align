@@ -57,7 +57,7 @@ export default function FactsBoard({ facts, sectors, today }: { facts: Fact[]; s
     <section>
       <div className="mpanel-head">
         <h2 className="panel-title">
-          What Align Knows About You <span className="count">{facts.length}</span>
+          What Align Knows <span className="count">{facts.length}</span>
         </h2>
         <div style={{ display: 'flex', gap: 8 }}>
           <div className="segmented" role="group" aria-label="Show">
@@ -88,7 +88,7 @@ export default function FactsBoard({ facts, sectors, today }: { facts: Fact[]; s
             body={
               filter === 'attention'
                 ? 'No assumptions waiting, nothing stale, nothing ended.'
-                : 'Run the intake in ChatGPT, or add what matters by hand: your values, constraints, resources, routines and the places and people your days run through.'
+                : 'Add what every plan should respect, like when you train or which nights you keep free.'
             }
           />
         </section>
@@ -206,7 +206,7 @@ function FactForm({ id, initial, sectors, onDone }: { id?: string; initial: Fact
         submit();
       }}
     >
-      <textarea className="textarea" rows={2} autoFocus value={v.fact} maxLength={500} placeholder="Plain statement, like: Has 45 minutes before work on weekdays" onChange={(e) => set({ fact: e.target.value })} />
+      <textarea className="textarea" rows={2} autoFocus value={v.fact} maxLength={500} placeholder="I train at Lifetime from 6:30 to 8:30, Monday to Saturday" onChange={(e) => set({ fact: e.target.value })} />
       <div className="fact-form-row">
         <Dropdown label="Kind" value={v.kind} options={KINDS.map((k) => ({ value: k.value, label: k.label }))} onChange={(k) => set({ kind: k as FactKind, verified: k === 'assumption' ? false : v.verified })} />
         <Dropdown
@@ -247,7 +247,7 @@ function FactForm({ id, initial, sectors, onDone }: { id?: string; initial: Fact
         )}
         <label className="rv-check" style={{ margin: 0 }}>
           <input type="checkbox" checked={v.sensitive} onChange={(e) => set({ sensitive: e.target.checked })} />
-          <span>Private: keep it out of the brain and ChatGPT unless I ask</span>
+          <span>Private: AI never sees it unless I ask</span>
         </label>
       </div>
       {error && <div className="form-error">{error}</div>}

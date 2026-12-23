@@ -31,11 +31,11 @@ export default function ProgressActions({ today, sectors, canPlace }: { today: s
             })
           }
         >
-          {busy ? <Loader2 size={14} className="spin" /> : <CalendarPlus size={14} />} Place This Week
+          {busy ? <Loader2 size={14} className="spin" /> : <CalendarPlus size={14} />} Put Habits On The Calendar
         </button>
       )}
       <button type="button" className="btn primary" onClick={() => setAdding(true)}>
-        <Plus size={14} /> New Measure
+        <Plus size={14} /> Track A Number
       </button>
       <MeasureForm open={adding} onClose={() => setAdding(false)} sectors={sectors} />
     </div>

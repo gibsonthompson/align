@@ -586,9 +586,9 @@ export async function brainAccept(
   picks: { index: number; title: string; done_criteria: string; effort_minutes: number | null; cadence: string; start_date?: string | null; due_date?: string | null }[],
 ): Promise<ActionResult<{ created: { id: string; title: string }[] }>> {
   if (!(await hasSession())) return err(SIGNED_OUT);
-  if (!isId(messageId)) return err('That suggestion is gone. Run the brain again.');
+  if (!isId(messageId)) return err('That suggestion is gone. Press Think Again.');
   const { data: msg } = await db().from('align_brain_messages').select('id, object_type, object_id, role, data').eq('id', messageId).maybeSingle();
-  if (!msg || msg.role !== 'brain') return err('That suggestion is gone. Run the brain again.');
+  if (!msg || msg.role !== 'brain') return err('That suggestion is gone. Press Think Again.');
   const reply = msg.data as BrainReply & { closed?: boolean };
   const proposals = [...(reply.proposals ?? [])];
   const target = await loadTarget(msg.object_type as ObjectType, msg.object_id as string);
@@ -1097,7 +1097,7 @@ function measureRow(m: MeasureInput, creating: boolean): Record<string, unknown>
   const row: Record<string, unknown> = {};
   if (m.name !== undefined || creating) {
     const name = cleanText(m.name ?? '', 120);
-    if (!name) return 'Give the measure a name.';
+    if (!name) return 'Give the number a name.';
     row.name = name;
   }
   if (m.unit !== undefined) row.unit = cleanText(m.unit, 24);
@@ -1132,14 +1132,14 @@ export async function createMeasure(input: MeasureInput): Promise<ActionResult<{
   const row = measureRow(input, true);
   if (typeof row === 'string') return err(row);
   const { data, error } = await db().from('align_measures').insert({ ...row, archived: false }).select('id').single();
-  if (error || !data) return err(dbError(error, 'Could not add the measure. Try again.'));
+  if (error || !data) return err(dbError(error, 'Could not add that number. Try again.'));
   refresh();
   return { ok: true, data: { id: data.id as string } };
 }
 
 export async function updateMeasure(id: string, patch: MeasureInput & { archived?: boolean }): Promise<ActionResult> {
   if (!(await hasSession())) return err(SIGNED_OUT);
-  if (!isId(id)) return err('That measure no longer exists.');
+  if (!isId(id)) return err('That number no longer exists.');
   const row = measureRow(patch, false);
   if (typeof row === 'string') return err(row);
   if (patch.archived !== undefined) row.archived = Boolean(patch.archived);
@@ -1152,7 +1152,7 @@ export async function updateMeasure(id: string, patch: MeasureInput & { archived
 
 export async function logMeasure(measureId: string, day: string, value: number, note?: string): Promise<ActionResult> {
   if (!(await hasSession())) return err(SIGNED_OUT);
-  if (!isId(measureId)) return err('That measure no longer exists.');
+  if (!isId(measureId)) return err('That number no longer exists.');
   if (!isISODate(day)) return err('Pick a day.');
   if (!Number.isFinite(Number(value))) return err('Enter a number.');
   const { error } = await db().from('align_measure_logs').insert({ measure_id: measureId, day, value: Number(value), note: cleanText(note ?? '', 2000) });

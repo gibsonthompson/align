@@ -253,19 +253,19 @@ export async function planHealth(anchor = todayISO()): Promise<PlanHealth> {
       const key = [a.n.id, b.n.id].sort().join();
       if (seen.has(key)) continue;
       seen.add(key);
-      issues.push({ severity: 'low', type: 'possible_duplicate', page_ids: [a.n.id, b.n.id], message: `"${a.n.title}" and "${b.n.title}" look like the same activity. Keep one and link it to both goals.` });
+      issues.push({ severity: 'low', type: 'possible_duplicate', page_ids: [a.n.id, b.n.id], message: `"${a.n.title}" and "${b.n.title}" look like the same thing. Keep one.` });
     }
   }
 
   // Strategies and experiments waiting on a verdict.
   for (const n of (reviewRes.data ?? []) as { id: string; title: string; type: NodeType; review_date: string | null; due_date: string | null; verdict: string }[]) {
     const due = n.review_date ?? (n.type === 'experiment' ? n.due_date : null);
-    if (due && due <= today) issues.push({ severity: 'medium', type: 'review_due', date: due, page_ids: [n.id], message: `${n.type === 'experiment' ? 'Experiment' : 'Strategy'} "${n.title}" was due for review on ${due}.` });
+    if (due && due <= today) issues.push({ severity: 'medium', type: 'review_due', date: due, page_ids: [n.id], message: `${n.type === 'experiment' ? 'Trial run' : 'Game plan'} "${n.title}" was due for a look back on ${due}.` });
   }
 
   // Ongoing commitments with no habit and no effort cannot be counted.
   for (const n of open.filter((x) => x.type === 'commitment' && !habitNodes.has(x.id) && !x.effort_minutes))
-    issues.push({ severity: 'low', type: 'unknown_cost', page_ids: [n.id], message: `"${n.title}" has no habit schedule or effort, so its time is not counted. Make it a habit with minutes.` });
+    issues.push({ severity: 'low', type: 'unknown_cost', page_ids: [n.id], message: `"${n.title}" has no time set, so your week does not count it. Open it and press Set Time Blocks.` });
 
   issues.sort((a, b) => SEV[a.severity] - SEV[b.severity]);
   const byDay = [...dayMin.entries()].sort().map(([date, minutes]) => ({ date, minutes, blocks: dayBlocks.get(date) ?? 0 }));

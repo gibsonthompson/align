@@ -63,11 +63,24 @@ export async function getLifeOverview(): Promise<SectorSummary[]> {
     });
 }
 
+// What sits in each of these pages, so a page can show two levels at once.
+async function insideOf(rows: ChildRow[]): Promise<Record<string, ChildRow[]>> {
+  const pairs = await Promise.all(
+    rows
+      .filter((c) => c.child_count > 0)
+      .slice(0, 24)
+      .map(async (c) => [c.id, ((await db().rpc('align_children', { p_parent: c.id })).data ?? []) as ChildRow[]] as const),
+  );
+  return Object.fromEntries(pairs);
+}
+
 export interface SectorPage {
   sector: Sector;
   path: Crumb[];
   areas: (Sector & { pages: number })[];
   roots: ChildRow[];
+  areaRoots: Record<string, ChildRow[]>; // what sits in each area, by area id
+  inside: Record<string, ChildRow[]>; // what sits in each of those pages
   links: LinkRow[];
   notes: Note[];
   activity: (Activity & { other?: ObjectRef | null })[];
@@ -98,11 +111,15 @@ export async function getSectorPage(slug: string): Promise<SectorPage | null> {
   if (roots.error) fail('pages', roots.error);
   const pageCount = new Map<string, number>();
   for (const r of (counts.data ?? []) as { sector_id: string; own_pages: number }[]) pageCount.set(r.sector_id, Number(r.own_pages ?? 0));
+  const areas = allSectors.filter((a) => a.parent_id === s.id);
+  const inAreas = await Promise.all(areas.filter((a) => pageCount.get(a.id)).map(async (a) => [a.id, ((await db().rpc('align_children', { p_parent: null, p_sector: a.id })).data ?? []) as ChildRow[]] as const));
 
   return {
     sector: s,
     path: path.data as Crumb[],
-    areas: allSectors.filter((a) => a.parent_id === s.id).map((a) => ({ ...a, pages: pageCount.get(a.id) ?? 0 })),
+    areaRoots: Object.fromEntries(inAreas),
+    inside: await insideOf([...(roots.data as ChildRow[]), ...inAreas.flatMap(([, rows]) => rows)]),
+    areas: areas.map((a) => ({ ...a, pages: pageCount.get(a.id) ?? 0 })),
     roots: roots.data as ChildRow[],
     links,
     notes,
@@ -122,6 +139,8 @@ export interface NodePage {
   path: Crumb[];
   sector: Sector | null;
   children: ChildRow[];
+  inside: Record<string, ChildRow[]>; // what sits in each child, by child id
+  beside: ChildRow[]; // on a page with nothing in it, the others next to it
   links: LinkRow[];
   notes: Note[];
   activity: (Activity & { other?: ObjectRef | null })[];
@@ -158,12 +177,20 @@ export async function getNodePage(id: string): Promise<NodePage | null> {
   ]);
   if (path.error) fail('the path', path.error);
   if (children.error) fail('the pages under this one', children.error);
+  // One level further down, so a page shows its parts and their to-dos together.
+  const inside = await insideOf(children.data as ChildRow[]);
+  // A page with little on it shows a third level too, instead of making him click down.
+  const below = Object.values(inside).flat();
+  if (below.length <= 12) Object.assign(inside, await insideOf(below));
+  const beside = n.parent_id && !(children.data as ChildRow[]).length ? (((await db().rpc('align_children', { p_parent: n.parent_id })).data ?? []) as ChildRow[]).filter((c) => c.id !== n.id) : [];
 
   return {
     node: n,
     path: path.data as Crumb[],
     sector: allSectors.find((s) => s.id === n.sector_id) ?? null,
     children: children.data as ChildRow[],
+    inside,
+    beside,
     links,
     notes,
     activity,
@@ -322,11 +349,12 @@ export interface TodayData {
   periods: (AlignNode & { sector: Sector | null })[];
   events: (AlignNode & { sector: Sector | null })[];
   schedule: Block[];
+  tomorrow: Block[];
   inbox: number;
   sectors: Sector[];
 }
 
-async function todaysBlocks(today: string): Promise<Block[]> {
+export async function todaysBlocks(today: string): Promise<Block[]> {
   const { data } = await db()
     .from('align_blocks')
     .select('id, node_id, sector_id, title, notes, start_at, end_at, status, source')
@@ -348,7 +376,7 @@ export async function getToday(): Promise<TodayData> {
   await requireSession();
   const today = todayISO();
   const open = ['active', 'planned', 'inbox', 'paused'];
-  const [pinned, recent, due, overdue, objectives, inbox, sectors, periods, events, schedule] = await Promise.all([
+  const [pinned, recent, due, overdue, objectives, inbox, sectors, periods, events, schedule, tomorrow] = await Promise.all([
     getPinned(),
     getRecent(6),
     db()
@@ -361,7 +389,7 @@ export async function getToday(): Promise<TodayData> {
       .lte('due_date', addDaysISO(today, 14))
       .order('due_date')
       .limit(20),
-    db().from('align_nodes').select(NODE_COLS).eq('archived', false).in('status', open).not('type', 'in', '(month,week)').lt('due_date', today).order('due_date').limit(20),
+    db().from('align_nodes').select(NODE_COLS).eq('archived', false).in('status', open).not('type', 'in', '(month,week)').lt('due_date', today).order('due_date', { ascending: false }).limit(200),
     db().from('align_nodes').select(NODE_COLS).eq('archived', false).eq('type', 'objective').eq('status', 'active').order('due_date', { nullsFirst: false }).limit(12),
     db().from('align_nodes').select('id', { count: 'exact', head: true }).eq('archived', false).eq('status', 'inbox'),
     getSectors(),
@@ -379,6 +407,7 @@ export async function getToday(): Promise<TodayData> {
       .limit(20),
     db().from('align_nodes').select(NODE_COLS).eq('archived', false).gte('event_date', today).lte('event_date', addDaysISO(today, 365)).order('event_date').limit(12),
     todaysBlocks(today),
+    todaysBlocks(addDaysISO(today, 1)),
   ]);
   if (due.error) fail('what is due', due.error);
   if (periods.error) fail('this week', periods.error);
@@ -395,6 +424,7 @@ export async function getToday(): Promise<TodayData> {
     periods: withSector((periods.data ?? []) as AlignNode[]),
     events: withSector((events.data ?? []) as AlignNode[]),
     schedule,
+    tomorrow,
     inbox: inbox.count ?? 0,
     sectors,
   };
@@ -415,15 +445,18 @@ export function topSector(sectors: Sector[], id: string | null): Sector | null {
 // Everything the sidebar shows: sectors, areas, top-level pages, pins, inbox count.
 export async function getSidebar() {
   await requireSession();
-  const [sectors, roots, pinned, inbox] = await Promise.all([
+  const [sectors, roots, subs, pinned, inbox] = await Promise.all([
     getSectors(),
     db().from('align_nodes').select('id, title, type, sector_id, status').is('parent_id', null).eq('archived', false).not('sector_id', 'is', null).order('sort').limit(600),
+    // Projects inside a project (his clients), so they are in the menu too.
+    db().from('align_nodes').select('id, title, parent_id').eq('type', 'project').not('parent_id', 'is', null).eq('archived', false).not('status', 'in', '(done,abandoned)').order('sort').limit(200),
     getPinned(),
     db().from('align_nodes').select('id', { count: 'exact', head: true }).eq('archived', false).eq('status', 'inbox'),
   ]);
   return {
     sectors,
     roots: (roots.data ?? []) as { id: string; title: string; type: AlignNode['type']; sector_id: string; status: string }[],
+    subs: (subs.data ?? []) as { id: string; title: string; parent_id: string }[],
     pinned,
     inbox: inbox.count ?? 0,
   };

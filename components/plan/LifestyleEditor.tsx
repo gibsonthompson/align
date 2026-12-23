@@ -42,8 +42,7 @@ export default function LifestyleEditor({ lifestyle }: { lifestyle: Lifestyle })
     <div className="life-grid">
       <section className="panel">
         <div className="panel-head">
-          <h2 className="panel-title">The Life You Are Building</h2>
-          <span className="panel-note">Every goal serves this</span>
+          <h2 className="panel-title">The Life You Want</h2>
         </div>
         <div className="panel-body">
           <textarea
@@ -51,7 +50,7 @@ export default function LifestyleEditor({ lifestyle }: { lifestyle: Lifestyle })
             className="textarea life-vision"
             value={vision}
             maxLength={8000}
-            placeholder="What an ordinary great week looks like a few years from now. Where you live, how your mornings go, who you spend time with, what work looks like, what you do for fun, how you feel."
+            placeholder="Barefoot in the grass at 6, Lifetime by 6:30, building until 4 with support handled without me. Guitar after dinner, friends every Friday, one trip a quarter."
             onChange={(e) => setVision(e.target.value)}
             onBlur={() => vision !== lifestyle.vision && save({ vision })}
           />
@@ -60,9 +59,9 @@ export default function LifestyleEditor({ lifestyle }: { lifestyle: Lifestyle })
       <section className="panel">
         <div className="panel-head">
           <h2 className="panel-title">
-            Non-Negotiables <span className="count">{items.length}</span>
+            Never Give Up <span className="count">{items.length}</span>
           </h2>
-          <span className="panel-note">No plan may take these</span>
+          <span className="panel-note">Off limits</span>
         </div>
         <div className="panel-body">
           <div className="nn-list">
@@ -82,7 +81,7 @@ export default function LifestyleEditor({ lifestyle }: { lifestyle: Lifestyle })
                 </button>
               </span>
             ))}
-            {!items.length && <span className="dim">Sleep, family time, a day off, time outside. Whatever you will not trade away.</span>}
+            {!items.length && <span className="dim">What you will not trade for any goal.</span>}
           </div>
           <form
             className="nn-add"
@@ -91,7 +90,7 @@ export default function LifestyleEditor({ lifestyle }: { lifestyle: Lifestyle })
               add();
             }}
           >
-            <input className="input" value={draft} maxLength={200} placeholder="For example: 8 hours of sleep" onChange={(e) => setDraft(e.target.value)} />
+            <input className="input" value={draft} maxLength={200} placeholder="Lifetime every morning" onChange={(e) => setDraft(e.target.value)} />
             <button type="submit" className="btn" disabled={!draft.trim()}>
               <Plus size={14} /> Add
             </button>

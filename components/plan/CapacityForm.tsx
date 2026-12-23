@@ -50,9 +50,9 @@ export default function CapacityForm({ capacity }: { capacity: Capacity }) {
   return (
     <section className="panel" id="capacity">
       <div className="panel-head">
-        <h2 className="panel-title">What You Have To Give</h2>
+        <h2 className="panel-title">Your Hours</h2>
         <span className="panel-note">
-          {Math.round(free)} free hours, {Math.round(plannable)} plannable
+          {Math.round(free)} free, {Math.round(plannable)} to plan with
         </span>
       </div>
       <form
@@ -65,31 +65,31 @@ export default function CapacityForm({ capacity }: { capacity: Capacity }) {
         <div className="cap-grid">
           <label className="field">
             <span className="field-label">Work hours a week</span>
-            <input className="input" inputMode="decimal" value={work} placeholder="Not set" onChange={(e) => setWork(e.target.value.replace(/[^\d.]/g, ''))} />
+            <input className="input" inputMode="decimal" value={work} placeholder="40" onChange={(e) => setWork(e.target.value.replace(/[^\d.]/g, ''))} />
           </label>
           <label className="field">
-            <span className="field-label">Keep free, percent</span>
+            <span className="field-label">Leave open, percent</span>
             <input className="input" inputMode="numeric" value={buffer} onChange={(e) => setBuffer(e.target.value.replace(/\D/g, '').slice(0, 2))} />
           </label>
           <label className="field">
-            <span className="field-label">Most planned hours in a day</span>
+            <span className="field-label">Most hours in one day</span>
             <input className="input" inputMode="decimal" value={maxDay} onChange={(e) => setMaxDay(e.target.value.replace(/[^\d.]/g, ''))} />
           </label>
           <label className="field">
             <span className="field-label">Spending money a month</span>
-            <input className="input" inputMode="decimal" value={money} placeholder="Not set" onChange={(e) => setMoney(e.target.value)} />
+            <input className="input" inputMode="decimal" value={money} placeholder="$300" onChange={(e) => setMoney(e.target.value)} />
           </label>
         </div>
         <label className="field">
           <span className="field-label">When you have the most energy</span>
-          <input className="input" value={peak} maxLength={200} placeholder="For example: early mornings, before 10 AM" onChange={(e) => setPeak(e.target.value)} />
+          <input className="input" value={peak} maxLength={200} placeholder="6 to 11 AM, after the gym" onChange={(e) => setPeak(e.target.value)} />
         </label>
         <label className="field">
-          <span className="field-label">Energy notes</span>
-          <textarea className="textarea" rows={2} value={notes} maxLength={2000} placeholder="What drains you, what restores you, how sleep or travel affects you." onChange={(e) => setNotes(e.target.value)} />
+          <span className="field-label">What drains or recharges you</span>
+          <textarea className="textarea" rows={2} value={notes} maxLength={2000} placeholder="Back to back support calls wipe me out. An hour outside fixes it." onChange={(e) => setNotes(e.target.value)} />
         </label>
         <p className="dim" style={{ fontSize: 12, lineHeight: 1.5 }}>
-          Work hours are time outside your own plan. If you book work on the calendar, leave it out here so it is not counted twice.
+          Work already on your calendar should not be counted here too.
         </p>
         {error && <div className="form-error">{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10 }}>

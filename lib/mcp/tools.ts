@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { isId, cleanBody, cleanLink, cleanText, slugify } from '@/lib/ids';
 import { isISODate, todayISO, addDaysISO, titleCase } from '@/lib/format';
 import { NODE_KINDS, PERIOD_TYPES } from '@/lib/kinds';
+import { PLAIN_RULES } from '@/lib/plain';
 import { hhmm, parseClock, TZ, utcToZoned, zonedToUtc } from '@/lib/tz';
 import { autoPlaceHabits, clearSessionsAfter, getHabits, getMeasures, placeHabitSessions, rememberRemovedSession, type HabitRow, type MeasureRow } from '@/lib/progress';
 import { scheduleLabel } from '@/lib/habits';
@@ -2548,5 +2549,7 @@ Integrity. Never silently overwrite a goal, duplicate a commitment, or schedule 
 Groceries. get_groceries has his grocery spending, how long a trip of food lasts and what he buys. Use it for food budgets, meal plans and nutrition. When he sends a receipt photo, read it and save it with log_grocery_trip; when he says the food ran out, use mark_food_ran_out.
 
 SESH. get_sesh reads his work app SESH (needle-moving tasks, open session notes, projects with links, businesses), read only. Use it for context on his work, and before turning a work item into an Align page, check whether SESH already tracks it.
+
+${PLAIN_RULES}
 
 Style for anything written into Align: plain and specific, sentence case titles, no em dashes, never the words "tackle" or "tackling".`;

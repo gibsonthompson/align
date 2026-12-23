@@ -177,7 +177,7 @@ export default function TripForm({
           </label>
           <label className="field">
             <span className="field-label">Subtotal</span>
-            <input className="input" inputMode="decimal" value={subtotal} onChange={(e) => setSubtotal(e.target.value)} placeholder="Optional" />
+            <input className="input" inputMode="decimal" value={subtotal} onChange={(e) => setSubtotal(e.target.value)} placeholder="118.40" />
           </label>
           <label className="field">
             <span className="field-label">Tax</span>
@@ -214,7 +214,7 @@ export default function TripForm({
           <div className="gr-items">
             {rows.map((r) => (
               <div key={r.key} className="gr-item">
-                <input className="input gr-name" value={r.name} onChange={(e) => edit(r.key, { name: e.target.value })} placeholder="Item" maxLength={160} title={r.raw_name || undefined} aria-label="Item name" />
+                <input className="input gr-name" value={r.name} onChange={(e) => edit(r.key, { name: e.target.value })} placeholder="Eggs, 18 count" maxLength={160} title={r.raw_name || undefined} aria-label="Item name" />
                 <div className="gr-cat">
                   <Dropdown label="Category" value={r.category} options={CATEGORY_OPTIONS} onChange={(v) => edit(r.key, { category: v as GroceryCategory, is_food: !NON_FOOD.includes(v as GroceryCategory) })} />
                 </div>
@@ -248,7 +248,7 @@ export default function TripForm({
 
         <label className="field">
           <span className="field-label">Notes</span>
-          <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" maxLength={2000} />
+          <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Stocked up on chicken, freezer is full" maxLength={2000} />
         </label>
 
         {error && (

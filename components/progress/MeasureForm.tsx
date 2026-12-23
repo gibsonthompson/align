@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { createMeasure, updateMeasure, type MeasureInput } from '@/app/actions';
 import type { Measure, Sector } from '@/lib/types';
+import { examplesFor, like } from '@/lib/examples';
 import Sheet from '@/components/Sheet';
 import Dropdown from '@/components/Dropdown';
 
@@ -29,15 +30,18 @@ export default function MeasureForm({
   measure,
   nodeId,
   sectors,
+  topSlug = null,
 }: {
   open: boolean;
   onClose: () => void;
   measure?: Measure | null;
   nodeId?: string | null;
   sectors?: Sector[];
+  topSlug?: string | null;
 }) {
   const router = useRouter();
   const [f, setF] = useState<Form>(blank);
+  const ex = examplesFor(topSlug);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -102,7 +106,7 @@ export default function MeasureForm({
   }
 
   return (
-    <Sheet open={open} title={measure ? 'Edit Measure' : 'New Measure'} onClose={onClose}>
+    <Sheet open={open} title={measure ? 'Edit This Number' : 'Track A Number'} onClose={onClose}>
       <form
         className="bs"
         onSubmit={(e) => {
@@ -113,26 +117,26 @@ export default function MeasureForm({
         <div className="bs-grid" style={{ gridTemplateColumns: '2fr 1fr' }}>
           <label className="field">
             <span className="field-label">Name</span>
-            <input data-autofocus className="input" value={f.name} maxLength={120} placeholder="Body weight, Miles run, Savings" onChange={(e) => set({ name: e.target.value })} />
+            <input data-autofocus className="input" value={f.name} maxLength={120} placeholder={like(ex.number)} onChange={(e) => set({ name: e.target.value })} />
           </label>
           <label className="field">
-            <span className="field-label">Unit</span>
-            <input className="input" value={f.unit} maxLength={24} placeholder="lb, mi, $, songs" onChange={(e) => set({ unit: e.target.value })} />
+            <span className="field-label">Counted in</span>
+            <input className="input" value={f.unit} maxLength={24} placeholder={ex.unit} onChange={(e) => set({ unit: e.target.value })} />
           </label>
         </div>
 
         <div className="field">
-          <span className="field-label">What kind of number</span>
+          <span className="field-label">How it works</span>
           <div className="segmented">
             <button type="button" aria-pressed={f.kind === 'level'} onClick={() => set({ kind: 'level' })}>
-              A Level (Latest Counts)
+              Latest One Counts
             </button>
             <button type="button" aria-pressed={f.kind === 'total'} onClick={() => set({ kind: 'total' })}>
-              A Total (Adds Up)
+              It Adds Up
             </button>
           </div>
           <span className="dim" style={{ fontSize: 12 }}>
-            {f.kind === 'level' ? 'Weight, savings balance, mile pace: the newest entry is where you stand.' : 'Miles run, hours practiced, pages read: entries add up over the period.'}
+            {f.kind === 'level' ? 'Like body weight or Google reviews: the newest entry is where you stand.' : 'Like miles run or med spas emailed: every entry adds to the total.'}
           </span>
         </div>
 
@@ -150,7 +154,7 @@ export default function MeasureForm({
           </div>
         ) : (
           <div className="field">
-            <span className="field-label">Target per</span>
+            <span className="field-label">Goal for each</span>
             <div className="segmented">
               <button type="button" aria-pressed={f.period === 'week'} onClick={() => set({ period: 'week' })}>
                 Week
@@ -168,8 +172,8 @@ export default function MeasureForm({
         <div className="bs-grid">
           {f.kind === 'level' ? (
             <label className="field">
-              <span className="field-label">Starting at</span>
-              <input className="input" inputMode="decimal" value={f.start} placeholder="Optional" onChange={(e) => set({ start: e.target.value })} />
+              <span className="field-label">Where it is today</span>
+              <input className="input" inputMode="decimal" value={f.start} placeholder="12" onChange={(e) => set({ start: e.target.value })} />
             </label>
           ) : (
             <div className="field">
@@ -180,8 +184,8 @@ export default function MeasureForm({
             </div>
           )}
           <label className="field">
-            <span className="field-label">Target</span>
-            <input className="input" inputMode="decimal" value={f.target} placeholder="Optional" onChange={(e) => set({ target: e.target.value })} />
+            <span className="field-label">Goal</span>
+            <input className="input" inputMode="decimal" value={f.target} placeholder="40" onChange={(e) => set({ target: e.target.value })} />
           </label>
           <label className="field">
             <span className="field-label">By</span>
@@ -207,7 +211,7 @@ export default function MeasureForm({
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={saving}>
-              {saving && <Loader2 size={14} className="spin" />} {measure ? 'Save' : 'Add Measure'}
+              {saving && <Loader2 size={14} className="spin" />} {measure ? 'Save' : 'Start Tracking'}
             </button>
           </div>
         </div>

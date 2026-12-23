@@ -39,7 +39,7 @@ export const CAPABILITIES: CapabilityGroup[] = [
     blurb: 'Start goals and break them down to today’s steps.',
     items: [
       { what: 'Start a goal in the right sector', say: 'New goal under health: run a half marathon by October' },
-      { what: 'Break it down by month, week or day', say: 'Break the half marathon into monthly milestones' },
+      { what: 'Break it down by month, week or day', say: 'Break the half marathon into months' },
       { what: 'Add a step, action or task', say: 'Add “sign up for the Atlanta race” under the half marathon' },
       { what: 'Rename, re-date or change a page', say: 'Make the guitar goal due March 1' },
       { what: 'Move or link pages', say: 'Put the SMS blast project under the VoiceAI Connect growth goal' },
@@ -64,7 +64,7 @@ export const CAPABILITIES: CapabilityGroup[] = [
   },
   {
     key: 'progress',
-    title: 'Progress And Measures',
+    title: 'Progress And Numbers',
     color: 'var(--violet)',
     blurb: 'Track the numbers that show a goal is moving.',
     items: [
@@ -84,7 +84,7 @@ export const CAPABILITIES: CapabilityGroup[] = [
     items: [
       { what: 'Check for overload', say: 'Am I overloaded this week?' },
       { what: 'Spot neglected parts of life', say: 'Which parts of my life am I neglecting?' },
-      { what: 'Review a strategy or goal', say: 'Review my LinkedIn outreach: keep it, but shorten the messages' },
+      { what: 'Look back on a plan', say: 'Review my LinkedIn outreach: keep it, but shorten the messages' },
       { what: 'See what’s up for review', say: 'Which reviews are due?' },
     ],
   },
@@ -92,12 +92,12 @@ export const CAPABILITIES: CapabilityGroup[] = [
     key: 'life',
     title: 'Life Setup',
     color: 'var(--pink)',
-    blurb: 'Shape sectors, vision, capacity and what Align knows.',
+    blurb: 'Shape your sectors, your hours and what Align knows.',
     items: [
       { what: 'Rate a sector', say: 'Rate my fitness satisfaction a 4 out of 10' },
       { what: 'Set where a sector should go', say: 'For fitness I want to be lean and strong, training six days a week' },
       { what: 'Add an area', say: 'Add a Guitar area under hobbies' },
-      { what: 'Lifestyle vision and ideal week', say: 'Add to my ideal week: no work after 7 PM' },
+      { what: 'The life you want and your dream week', say: 'Add to my dream week: no work after 7 PM' },
       { what: 'Weekly hours', say: 'I have 20 hours a week for side projects' },
       { what: 'Something to remember', say: 'Remember I train at Lifetime in the mornings' },
       { what: 'Overview of the plan', say: 'Give me an overview of my life plan' },

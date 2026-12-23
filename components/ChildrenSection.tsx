@@ -1,45 +1,62 @@
 'use client';
 
-import { useMemo, useRef, useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Check, Loader2, Plus } from 'lucide-react';
 import { createNode, reorderNode, updateNode } from '@/app/actions';
-import { NODE_KINDS, NODE_TYPE_ORDER, PERIOD_TYPES, STATUS_LABEL } from '@/lib/kinds';
-import { dueLabel, money, shortDate, spanLabel } from '@/lib/format';
+import { kindChoices, NODE_KINDS, NODE_TYPE_ORDER, PERIOD_TYPES } from '@/lib/kinds';
+import { dueLabel, spanLabel, todayISO } from '@/lib/format';
+import { exampleTitle, like } from '@/lib/examples';
 import type { ChildRow, NodeType } from '@/lib/types';
 import Dropdown from '@/components/Dropdown';
-import EmptyState from '@/components/EmptyState';
 
-const typeOptions = (allowed: NodeType[]) =>
-  allowed.map((t) => {
-    const K = NODE_KINDS[t];
-    return { value: t, label: K.label, icon: <K.Icon size={14} /> };
-  });
+// A named box of rows. `href` opens the page or area it stands for; `node` is
+// that page, so it can be checked off; `add` is what typing in the box makes.
+interface Box {
+  key: string;
+  title: string;
+  href?: string;
+  node?: ChildRow;
+  rows: ChildRow[];
+  under?: Record<string, ChildRow[]>; // what sits in each row, shown right below it
+  add?: { type: NodeType; parentId: string | null; sectorId: string | null };
+}
 
-// The next layer down, as a table. Each row opens its own page; the add row creates the next level.
+export interface OutlineArea {
+  id: string;
+  name: string;
+  slug: string;
+  roots: ChildRow[];
+}
+
+const isLeaf = (r: ChildRow) => r.child_count === 0;
+const dayName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+// Everything inside a page, two levels at once: each part is a box with its
+// to-dos in it, so nothing has to be opened just to see what it holds. Boxes
+// pack into columns that fill the width.
 export default function ChildrenSection({
-  title,
   items,
+  inside = {},
+  areas,
   parentId,
   sectorId,
+  topSlug,
   defaultType,
   allowedTypes = NODE_TYPE_ORDER,
-  groupByType = false,
-  emptyTitle,
-  emptyBody,
 }: {
-  title: string;
   items: ChildRow[];
+  inside?: Record<string, ChildRow[]>;
+  areas?: OutlineArea[];
   parentId: string | null;
   sectorId: string | null;
+  topSlug: string | null;
   defaultType: NodeType;
   allowedTypes?: NodeType[];
-  groupByType?: boolean;
-  emptyTitle: string;
-  emptyBody: string;
 }) {
   const router = useRouter();
+  const kinds = kindChoices(allowedTypes, defaultType);
   const [text, setText] = useState('');
   const [type, setType] = useState<NodeType>(defaultType);
   const [error, setError] = useState<string | null>(null);
@@ -48,32 +65,27 @@ export default function ChildrenSection({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [optimistic, setOptimistic] = useState<Record<string, string>>({});
   const inputRef = useRef<HTMLInputElement>(null);
+  const today = todayISO();
 
-  const done = items.filter((i) => (optimistic[i.id] ?? i.status) === 'done').length;
-  const ready = items.filter((i) => i.actionable).length;
-  // Show each row's kind only when the list mixes kinds and is not already grouped by them.
-  const mixed = !groupByType && new Set(items.map((i) => i.type)).size > 1;
+  const statusOf = (r: ChildRow) => optimistic[r.id] ?? r.status;
+  const boxes = areas ? areaBoxes(items, areas, sectorId, inside) : pageBoxes(items, inside);
+  const loose = areas ? areas.filter((a) => !a.roots.length) : [];
+  const total = boxes.reduce((n, b) => n + 1 + b.rows.length + (b.under ? b.rows.reduce((k, r) => k + (b.under![r.id]?.length ?? 0), 0) : 0), 0);
+  // Enough columns to use the width, never more than there are boxes.
+  const cols = Math.min(boxes.length, 3);
 
-  const groups = useMemo(() => {
-    if (!groupByType) return [{ key: 'all', label: null as string | null, rows: items }];
-    return NODE_TYPE_ORDER.map((t) => ({ key: t, label: NODE_KINDS[t].plural, rows: items.filter((i) => i.type === t) })).filter((g) => g.rows.length);
-  }, [items, groupByType]);
-
-  function add() {
-    const t = text.trim();
-    if (!t) return inputRef.current?.focus();
+  function create(input: { type: NodeType; title: string; parentId: string | null; sectorId: string | null }, after: () => void) {
     setError(null);
     startAdd(async () => {
-      const res = await createNode({ type, title: t, parentId, sectorId: parentId ? null : sectorId });
+      const res = await createNode(input);
       if (!res.ok) return setError(res.error);
-      setText('');
+      after();
       router.refresh();
-      inputRef.current?.focus();
     });
   }
 
   async function toggle(row: ChildRow) {
-    const current = optimistic[row.id] ?? row.status;
+    const current = statusOf(row);
     const next = current === 'done' ? 'active' : 'done';
     setOptimistic((o) => ({ ...o, [row.id]: next }));
     setError(null);
@@ -94,133 +106,200 @@ export default function ChildrenSection({
     else router.refresh();
   }
 
-  return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2 className="panel-title">
-          {title}
-          <span className="count">
-            {items.length ? `${done}/${items.length} done` : '0'}
-            {ready > 0 ? `, ${ready} ready` : ''}
+  const arrows = (row: ChildRow) =>
+    busyId === row.id ? (
+      <Loader2 size={13} className="spin" />
+    ) : (
+      <span className="ol-move">
+        <button type="button" onClick={() => move(row, 'up')} aria-label={`Move ${row.title} up`}>
+          <ArrowUp size={12} />
+        </button>
+        <button type="button" onClick={() => move(row, 'down')} aria-label={`Move ${row.title} down`}>
+          <ArrowDown size={12} />
+        </button>
+      </span>
+    );
+
+  const check = (row: ChildRow) => {
+    const done = statusOf(row) === 'done';
+    return (
+      <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={done ? `Mark ${row.title} not done` : `Mark ${row.title} done`} onClick={() => toggle(row)}>
+        <Check size={11} strokeWidth={3.4} />
+      </button>
+    );
+  };
+
+  // What is worth knowing at a glance: when it runs, when it is due, how much is left.
+  const facts = (row: ChildRow) => {
+    if (statusOf(row) === 'done') return null;
+    const due = PERIOD_TYPES.includes(row.type) ? null : dueLabel(row.due_date);
+    const span = PERIOD_TYPES.includes(row.type) && row.start_date ? spanLabel(row.start_date, row.due_date, row.type) : '';
+    const now = Boolean(span && row.start_date && row.start_date <= today && (row.due_date ?? today) >= today);
+    return (
+      <>
+        {row.brain_state === 'asking' && <span className="ol-tag soon">Needs You</span>}
+        {row.cadence && <span className="ol-tag">{row.cadence}</span>}
+        {span && <span className={`ol-tag${now ? ' now' : ''}`}>{now ? `Now, ${span}` : span}</span>}
+        {due && <span className={`ol-tag ${due.tone}`}>{due.text}</span>}
+        {row.child_count > 0 && (
+          <span className="ol-tag">
+            {row.done_count}/{row.child_count}
           </span>
-        </h2>
-        {items.length > 1 && (
+        )}
+      </>
+    );
+  };
+
+  return (
+    <section className="ol">
+      <form
+        className="ol-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const t = text.trim();
+          if (!t) return inputRef.current?.focus();
+          create({ type, title: t, parentId, sectorId: parentId ? null : sectorId }, () => {
+            setText('');
+            inputRef.current?.focus();
+          });
+        }}
+      >
+        <Dropdown label="What to add" value={type} options={kinds.map((t) => ({ value: t, label: NODE_KINDS[t].label, icon: <KindIcon type={t} /> }))} onChange={(v) => setType(v as NodeType)} variant="compact" />
+        <input ref={inputRef} className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={like(exampleTitle(type, topSlug))} aria-label={`New ${NODE_KINDS[type].label}`} maxLength={300} />
+        <button type="submit" className="btn primary" disabled={adding}>
+          {adding ? <Loader2 size={14} className="spin" /> : <Plus size={14} />} Add
+        </button>
+        {total > 2 && (
           <button type="button" className={`btn${ordering ? '' : ' ghost'}`} onClick={() => setOrdering((o) => !o)} aria-pressed={ordering}>
             {ordering ? 'Done' : 'Reorder'}
           </button>
         )}
-      </div>
-
-      {items.length === 0 ? (
-        <EmptyState Icon={NODE_KINDS[defaultType].Icon} title={emptyTitle} body={emptyBody} />
-      ) : (
-        <>
-          <div className="table-head" aria-hidden>
-            <span />
-            <span>Title</span>
-            <span className="c-status">Status</span>
-            <span>Due</span>
-            <span className="c-effort">Effort</span>
-            <span className="c-progress">{ordering ? 'Order' : 'Under'}</span>
-          </div>
-          {groups.map((g) => (
-            <div key={g.key}>
-              {g.label && (
-                <div className="group-head">
-                  <span>{g.label}</span>
-                  <span>{g.rows.length}</span>
-                </div>
-              )}
-              {g.rows.map((row) => {
-                const status = optimistic[row.id] ?? row.status;
-                const K = NODE_KINDS[row.type];
-                const due = status !== 'done' ? dueLabel(row.due_date) : null;
-                const pct = row.child_count ? Math.round((row.done_count / row.child_count) * 100) : 0;
-                const when = row.start_date && PERIOD_TYPES.includes(row.type) ? spanLabel(row.start_date, row.due_date, row.type) : '';
-                const event = [row.event_date ? `Event ${shortDate(row.event_date)}` : '', row.location, row.cost !== null && row.cost !== undefined ? money(row.cost) : ''].filter(Boolean).join(' · ');
-                const detail = row.done_criteria ? `Done when: ${row.done_criteria}` : row.cadence;
-                const sub = [when, event, detail].filter(Boolean).join(' · ');
-                return (
-                  <div key={row.id} className="trow">
-                    <button
-                      type="button"
-                      className="check"
-                      role="checkbox"
-                      aria-checked={status === 'done'}
-                      aria-label={status === 'done' ? `Mark ${row.title} not done` : `Mark ${row.title} done`}
-                      onClick={() => toggle(row)}
-                    >
-                      <Check size={12} strokeWidth={3.4} />
-                    </button>
-                    <Link href={`/n/${row.id}`} className="t">
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                        <span className={`row-title${status === 'done' ? ' done' : ''}`}>{row.title}</span>
-                        {row.actionable && status !== 'done' && <span className="tag good">Ready</span>}
-                        {row.brain_state === 'asking' && <span className="tag soon">Needs answers</span>}
-                      </span>
-                      {(sub || mixed) && (
-                        <span className="crit">
-                          {mixed && <span style={{ color: 'var(--text-2)' }}>{K.label}{sub ? ' · ' : ''}</span>}
-                          {sub}
-                        </span>
-                      )}
-                    </Link>
-                    <span className="cell c-status" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <i className="status-dot" data-s={status} />
-                      {STATUS_LABEL[status as keyof typeof STATUS_LABEL]}
-                    </span>
-                    <span className="cell">{due ? <span className={`tag ${due.tone === 'late' ? 'late' : due.tone === 'soon' ? 'soon' : ''}`}>{due.text}</span> : <span className="dim">None</span>}</span>
-                    <span className="cell c-effort mono">{row.effort_minutes ? `${row.effort_minutes} min` : <span className="dim">None</span>}</span>
-                    <span className="cell c-progress" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {ordering ? (
-                        busyId === row.id ? (
-                          <Loader2 size={14} className="spin" />
-                        ) : (
-                          <>
-                            <button type="button" className="btn icon ghost" style={{ width: 26, height: 26 }} onClick={() => move(row, 'up')} aria-label={`Move ${row.title} up`}>
-                              <ArrowUp size={13} />
-                            </button>
-                            <button type="button" className="btn icon ghost" style={{ width: 26, height: 26 }} onClick={() => move(row, 'down')} aria-label={`Move ${row.title} down`}>
-                              <ArrowDown size={13} />
-                            </button>
-                          </>
-                        )
-                      ) : row.child_count > 0 ? (
-                        <>
-                          <span className="mono" style={{ fontSize: 11 }}>
-                            {row.done_count}/{row.child_count}
-                          </span>
-                          <span className="progress" aria-hidden>
-                            <span style={{ width: `${pct}%` }} />
-                          </span>
-                        </>
-                      ) : (
-                        <span className="dim">None</span>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </>
+      </form>
+      {error && (
+        <div className="inline-error" role="alert">
+          {error}
+        </div>
       )}
 
-      {error && <div className="inline-error" role="alert">{error}</div>}
+      {boxes.length > 0 && (
+        <div className="ol-cols" style={{ ['--n' as string]: cols }}>
+          {boxes.map((b) => {
+            const open = b.rows.filter((r) => statusOf(r) !== 'done');
+            const finished = b.rows.filter((r) => statusOf(r) === 'done');
+            const boxDone = b.node && statusOf(b.node) === 'done';
+            return (
+              <div key={b.key} className="ol-box" data-done={boxDone}>
+                <div className="ol-head">
+                  {b.node && check(b.node)}
+                  {b.href ? (
+                    <Link href={b.href} className="ol-name">
+                      {b.title}
+                    </Link>
+                  ) : (
+                    <span className="ol-name">{b.title}</span>
+                  )}
+                  {ordering && b.node ? arrows(b.node) : b.node ? facts(b.node) : null}
+                </div>
+                {[...open, ...finished].map((r) => (
+                  <div key={r.id}>
+                  <div className="ol-row" data-done={statusOf(r) === 'done'}>
+                    {check(r)}
+                    <Link href={`/n/${r.id}`} title={r.done_criteria ? `Done when: ${r.done_criteria}` : r.title}>
+                      {r.title}
+                    </Link>
+                    {ordering ? arrows(r) : facts(r)}
+                  </div>
+                  {(b.under?.[r.id] ?? [])
+                    .filter((u) => statusOf(u) !== 'done')
+                    .map((u) => (
+                      <Link key={u.id} href={`/n/${u.id}`} className="ol-sub">
+                        <span>{u.title}</span>
+                        {facts(u)}
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+                {b.add && <QuickAdd box={b} topSlug={topSlug} onAdd={(title, after) => create({ ...b.add!, title }, after)} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-      <form
-        className="add-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <input ref={inputRef} className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={`Add a ${NODE_KINDS[type].label.toLowerCase()} by hand`} aria-label="New page title" maxLength={300} />
-        <Dropdown label="Kind of page" value={type} options={typeOptions(allowedTypes)} onChange={(v) => setType(v as NodeType)} variant="compact" />
-        <button type="submit" className="btn primary" disabled={adding} aria-label="Add">
-          {adding ? <Loader2 size={14} className="spin" /> : <Plus size={14} />} Add
-        </button>
-      </form>
+      {loose.length > 0 && (
+        <div className="ol-bare">
+          <span>{boxes.length ? 'Empty so far' : 'Start here'}</span>
+          {loose.map((a) => (
+            <Link key={a.id} href={`/s/${a.slug}`}>
+              {a.name}
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
+}
+
+function KindIcon({ type }: { type: NodeType }) {
+  const { Icon } = NODE_KINDS[type];
+  return <Icon size={14} />;
+}
+
+// Type and press Enter to add to this box, without opening it.
+function QuickAdd({ box, topSlug, onAdd }: { box: Box; topSlug: string | null; onAdd: (title: string, after: () => void) => void }) {
+  const [text, setText] = useState('');
+  const kind = NODE_KINDS[box.add!.type].label.toLowerCase();
+  return (
+    <form
+      className="ol-quick"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) onAdd(text.trim(), () => setText(''));
+      }}
+    >
+      <Plus size={12} aria-hidden />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={box.rows.length ? `Add a ${kind}` : like(exampleTitle(box.add!.type, topSlug))} aria-label={`Add a ${kind} to ${box.title}`} maxLength={300} />
+    </form>
+  );
+}
+
+const TODO_IN: Partial<Record<NodeType, NodeType>> = { week: 'action', month: 'week', phase: 'task', project: 'task', commitment: 'action', milestone: 'objective', vision: 'milestone' };
+
+function pageBoxes(items: ChildRow[], inside: Record<string, ChildRow[]>): Box[] {
+  const leaves = items.filter(isLeaf);
+  const branches = items.filter((i) => !isLeaf(i));
+  const out: Box[] = [];
+
+  const todos = leaves.filter((r) => r.type === 'action' || r.type === 'task');
+  const days = [...new Set(todos.map((t) => t.due_date))];
+  // A week of dated to-dos reads best as days.
+  if (todos.length > 3 && days.length > 1 && days.every(Boolean)) {
+    for (const d of (days as string[]).sort()) out.push({ key: `d:${d}`, title: dayName(d), rows: todos.filter((t) => t.due_date === d).map((t) => ({ ...t, due_date: null })) });
+  } else if (todos.length) out.push({ key: 'todo', title: 'To-Dos', rows: todos });
+
+  for (const b of branches) {
+    out.push({ key: b.id, title: b.title, href: `/n/${b.id}`, node: b, rows: inside[b.id] ?? [], under: inside, add: { type: TODO_IN[b.type] ?? 'task', parentId: b.id, sectorId: null } });
+  }
+  // A page holding one long dated week: show its days, not one endless list.
+  if (out.length === 1 && branches.length === 1) {
+    const inner = out[0].rows;
+    const dated = [...new Set(inner.map((r) => r.due_date))];
+    if (inner.length > 8 && dated.length > 1 && dated.every(Boolean)) {
+      out[0].rows = [];
+      for (const d of (dated as string[]).sort()) out.push({ key: `d:${d}`, title: dayName(d), rows: inner.filter((r) => r.due_date === d).map((r) => ({ ...r, due_date: null })) });
+    }
+  }
+  // Everything else with nothing in it yet, together by what it is.
+  const rest = leaves.filter((r) => !todos.includes(r));
+  for (const label of [...new Set(rest.map((r) => NODE_KINDS[r.type].plural))]) {
+    out.push({ key: `k:${label}`, title: label, rows: rest.filter((r) => NODE_KINDS[r.type].plural === label) });
+  }
+  return out;
+}
+
+function areaBoxes(items: ChildRow[], areas: OutlineArea[], sectorId: string | null, under: Record<string, ChildRow[]>): Box[] {
+  const out: Box[] = [];
+  if (items.length) out.push({ key: 'own', title: 'Whole Sector', rows: items, under, add: { type: 'project', parentId: null, sectorId } });
+  for (const a of areas) if (a.roots.length) out.push({ key: a.id, title: a.name, href: `/s/${a.slug}`, rows: a.roots, under, add: { type: 'project', parentId: null, sectorId: a.id } });
+  return out;
 }

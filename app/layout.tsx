@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
+import './compact.css';
 import UpdateChecker from '@/components/UpdateChecker';
 
 export const metadata: Metadata = {
